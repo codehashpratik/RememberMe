@@ -1,116 +1,41 @@
-// import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
-// import firestore from '@react-native-firebase/firestore';
-// import auth from '@react-native-firebase/auth';
-
-// // Thunk inside the same file
-// export const uploadTasktoDb = createAsyncThunk(
-//   'Task/uploadTasktoDb',
-//   async (taskData, {rejectWithValue}) => {
-//     try {
-//       const currentUser = auth().currentUser;
-//       if (!currentUser) throw new Error('User not authenticated');
-
-//       const taskRef = firestore()
-//         .collection('users')
-//         .doc(currentUser.uid)
-//         .collection('tasks');
-
-//       const newTask = {
-//         ...taskData,
-//         createdAt: firestore.FieldValue.serverTimestamp(),
-//       };
-
-//       await taskRef.add(newTask);
-//       return newTask;
-//     } catch (error) {
-//       console.error('Upload failed:', error);
-//       return rejectWithValue(error.message);
-//     }
-//   },
-// );
-
-// const initialState = {
-//   uploading: false,
-//   error: null,
-
-// };
-
-// const TaskSlice = createSlice({
-//   name: 'Task',
-//   initialState,
-//   reducers: {},
-//   extraReducers: builder => {
-//     builder
-//       .addCase(uploadTasktoDb.pending, state => {
-//         state.uploading = true;
-//         state.error = null;
-//       })
-//       .addCase(uploadTasktoDb.fulfilled, state => {
-//         state.uploading = false;
-
-//       })
-//       .addCase(uploadTasktoDb.rejected, (state, action) => {
-//         state.uploading = false;
-//         state.error = action.payload;
-//       });
-//   },
-// });
-
-// export default TaskSlice.reducer;
-
-import { createSlice, createAsyncThunk } from '@reduxjs/toolkit';
+import {createSlice, createAsyncThunk} from '@reduxjs/toolkit';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth';
 
-// Thunk to upload task
+const getTasksCollection = () => {
+  const currentUser = auth().currentUser;
+  if (!currentUser) throw new Error('User not authenticated');
+
+  return firestore()
+    .collection('users')
+    .doc(currentUser.uid)
+    .collection('tasks');
+};
+
 export const uploadTasktoDb = createAsyncThunk(
   'Task/uploadTasktoDb',
-  async (taskData, { rejectWithValue }) => {
+  async (taskData, {rejectWithValue}) => {
     try {
-      const currentUser = auth().currentUser;
-      if (!currentUser) throw new Error('User not authenticated');
-
-      const taskRef = firestore()
-        .collection('users')
-        .doc(currentUser.uid)
-        .collection('tasks');
-
-      const newTask = {
+      const taskRef = getTasksCollection().doc();
+      await taskRef.set({
         ...taskData,
         createdAt: firestore.FieldValue.serverTimestamp(),
-      };
-
-      await taskRef.add(newTask);
-      return newTask;
+      });
+      return {...taskData, id: taskRef.id, createdAt: new Date()};
     } catch (error) {
-      console.error('Upload failed:', error);
-      return rejectWithValue(error.message);
+      return rejectWithValue(error.message || 'Could not save task.');
     }
   },
 );
+
 export const getTaskList = createAsyncThunk(
   'Task/getTaskList',
-  async (_, { rejectWithValue }) => {
+  async (_, {rejectWithValue}) => {
     try {
-      const currentUser = auth().currentUser;
-      if (!currentUser) throw new Error('User not authenticated');
-
-      const snapshot = await firestore()
-        .collection('users')
-        .doc(currentUser.uid)
-        .collection('tasks')
-        .orderBy('createdAt', 'desc') // optional: sort latest first
-        .get();
-
-      const tasks = snapshot.docs.map(doc => ({
-        id: doc.id,
-        ...doc.data(),
-      }));
-      console.log('the task is redux thunk is ::' + JSON.stringify(tasks));
-      return tasks;
+      const snapshot = await getTasksCollection().get();
+      return snapshot.docs.map(doc => ({id: doc.id, ...doc.data()}));
     } catch (error) {
-      console.error('Failed to fetch tasks:', error);
-      return rejectWithValue(error.message);
+      return rejectWithValue(error.message || 'Could not load tasks.');
     }
   },
 );
@@ -123,38 +48,12 @@ const initialState = {
   error: null,
 };
 
-// const TaskSlice = createSlice({
-//   name: 'Task',
-//   initialState,
-//   reducers: {
-//     resetTaskStatus: state => {
-//       state.success = false;
-//       state.error = null;
-//     },
-//   },
-//   extraReducers: builder => {
-//     builder
-//       .addCase(uploadTasktoDb.pending, state => {
-//         state.uploading = true;
-//         state.success = false; // reset success on new request
-//         state.error = null;
-//       })
-//       .addCase(uploadTasktoDb.fulfilled, state => {
-//         state.uploading = false;
-//         state.success = true; // set success on fulfillment
-//       })
-//       .addCase(uploadTasktoDb.rejected, (state, action) => {
-//         state.uploading = false;
-//         state.success = false;
-//         state.error = action.payload;
-//       })
-//       .addCase(getTaskList.fulfilled, (state, action) => {
-//         state.loading = false;
-//         state.taskList = action.payload;
-//         state.success = true; // set success on fulfillment
-//       });
-//   },
-// });
+const upsertTaskInState = (state, task) => {
+  const index = state.taskList.findIndex(item => item.id === task.id);
+  if (index === -1) state.taskList.unshift(task);
+  else state.taskList[index] = task;
+};
+
 const TaskSlice = createSlice({
   name: 'Task',
   initialState,
@@ -163,35 +62,45 @@ const TaskSlice = createSlice({
       state.success = false;
       state.error = null;
     },
+    upsertTask: (state, action) => {
+      upsertTaskInState(state, action.payload);
+    },
+    removeTask: (state, action) => {
+      state.taskList = state.taskList.filter(item => item.id !== action.payload);
+    },
+    setTaskList: (state, action) => {
+      state.taskList = action.payload || [];
+    },
+    clearTaskList: state => {
+      state.taskList = [];
+      state.error = null;
+      state.loading = false;
+    },
   },
   extraReducers: builder => {
     builder
-      // --- Upload Task ---
       .addCase(uploadTasktoDb.pending, state => {
         state.uploading = true;
-        state.success = false; // reset success on new upload
+        state.success = false;
         state.error = null;
       })
-      .addCase(uploadTasktoDb.fulfilled, state => {
+      .addCase(uploadTasktoDb.fulfilled, (state, action) => {
         state.uploading = false;
-        state.success = true; // ✅ success only for upload
+        state.success = true;
+        upsertTaskInState(state, action.payload);
       })
       .addCase(uploadTasktoDb.rejected, (state, action) => {
         state.uploading = false;
         state.success = false;
         state.error = action.payload;
       })
-
-      // --- Fetch Tasks ---
       .addCase(getTaskList.pending, state => {
         state.loading = true;
         state.error = null;
-        // ❌ DO NOT touch success here
       })
       .addCase(getTaskList.fulfilled, (state, action) => {
         state.loading = false;
         state.taskList = action.payload;
-        // ❌ Do not set success = true here
       })
       .addCase(getTaskList.rejected, (state, action) => {
         state.loading = false;
@@ -199,8 +108,12 @@ const TaskSlice = createSlice({
       });
   },
 });
-export const { resetTaskStatus } = TaskSlice.actions;
+
+export const {resetTaskStatus, upsertTask, removeTask, setTaskList, clearTaskList} =
+  TaskSlice.actions;
 export const selectUploadSuccess = state => state.TaskReducer.success;
 export const selectTaskList = state => state.TaskReducer.taskList;
+export const selectTaskLoading = state => state.TaskReducer.loading;
+export const selectTaskError = state => state.TaskReducer.error;
 
 export default TaskSlice.reducer;

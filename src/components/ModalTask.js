@@ -1,125 +1,202 @@
+import React, {useEffect, useState} from 'react';
 import {
-  View,
-  Text,
-  ScrollView,
-  TouchableOpacity,
   Alert,
-  StatusBar,
+  KeyboardAvoidingView,
+  Platform,
+  ScrollView,
+  Switch,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import React, { useEffect, useState } from 'react';
 import Modal from 'react-native-modal';
-import normalize from '../utils/normalize';
-import { Colors, Fonts } from '../themes/Themes';
-import DateTimePickerComponent from './DateTimePickerComponent';
-import TextInput1 from './TextInput1';
-import { useDispatch, useSelector } from 'react-redux';
+import Animated, {FadeInDown, Layout} from 'react-native-reanimated';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
-import {
-  resetTaskStatus,
-  selectUploadSuccess,
-  uploadTasktoDb,
-} from '../redux/reducer/TaskReducer';
+import {useDispatch} from 'react-redux';
+import {Colors, Fonts} from '../themes/Themes';
+import normalize from '../utils/normalize';
+import AnimatedPressable from './AnimatedPressable';
+import DateTimePickerComponent from './DateTimePickerComponent';
 import showMessage from '../utils/showMessage';
+import {uploadTasktoDb, upsertTask} from '../redux/reducer/TaskReducer';
+import {
+  cancelTaskReminder,
+  openAppNotificationSettings,
+  openExactReminderSettings,
+  requestTaskReminderPermission,
+  scheduleTaskReminder,
+} from '../utils/TaskNotifications';
+import {toDate} from '../utils/taskHelpers';
+
+const CATEGORIES = ['Personal', 'Work', 'Health', 'Errands'];
+const PRIORITIES = ['High', 'Medium', 'Low'];
+const REPEAT_RULES = [
+  {value: 'none', label: 'Never'},
+  {value: 'daily', label: 'Daily'},
+  {value: 'weekdays', label: 'Weekdays'},
+  {value: 'weekly', label: 'Weekly'},
+];
 
 const ModalTask = ({
   isVisible = false,
   onBackdropPress = () => {},
   editingTask = null,
-  setEditingTask, // <-- parent can reset editingTask
+  setEditingTask,
+  onTaskSaved = () => {},
+  onTaskDeleted = () => {},
 }) => {
-  const [priority, setPriority] = useState(null);
+  const [priority, setPriority] = useState('Medium');
   const [taskTitle, setTaskTitle] = useState('');
   const [taskInfo, setTaskInfo] = useState('');
+  const [whyItMatters, setWhyItMatters] = useState('');
+  const [completionNote, setCompletionNote] = useState('');
+  const [category, setCategory] = useState('Personal');
+  const [repeatRule, setRepeatRule] = useState('none');
+  const [reminderEnabled, setReminderEnabled] = useState(true);
+  const [subtasks, setSubtasks] = useState([]);
+  const [newSubtask, setNewSubtask] = useState('');
   const [dateTime, setDateTime] = useState(null);
-  const IsSuccess = useSelector(selectUploadSuccess);
+  const [saving, setSaving] = useState(false);
   const dispatch = useDispatch();
 
-  // Prefill modal when editing
   useEffect(() => {
     if (editingTask) {
       setTaskTitle(editingTask.taskTitle || '');
       setTaskInfo(editingTask.taskInfo || '');
-      setPriority(editingTask.priority || null);
-      setDateTime(editingTask.dateTime ? editingTask.dateTime.toDate() : null);
+      setWhyItMatters(editingTask.whyItMatters || '');
+      setCompletionNote(editingTask.completionNote || '');
+      setPriority(editingTask.priority || 'Medium');
+      setCategory(editingTask.category || 'Personal');
+      setRepeatRule(editingTask.repeatRule || 'none');
+      setReminderEnabled(editingTask.reminderEnabled !== false);
+      setSubtasks(editingTask.subtasks || []);
+      setDateTime(toDate(editingTask.dateTime));
     } else {
       setTaskTitle('');
       setTaskInfo('');
-      setPriority(null);
+      setWhyItMatters('');
+      setCompletionNote('');
+      setPriority('Medium');
+      setCategory('Personal');
+      setRepeatRule('none');
+      setReminderEnabled(true);
+      setSubtasks([]);
+      setNewSubtask('');
       setDateTime(null);
     }
-  }, [editingTask]);
-
-  // Reset modal on success
-  useEffect(() => {
-    if (IsSuccess) {
-      showMessage(
-        editingTask ? 'Task updated successfully!' : 'Task added successfully!',
-      );
-      handleClose();
-      dispatch(resetTaskStatus());
-    }
-  }, [IsSuccess]);
+  }, [editingTask, isVisible]);
 
   const handleClose = () => {
     onBackdropPress();
-    if (setEditingTask) setEditingTask(null); // reset parent editingTask
+    setEditingTask?.(null);
+  };
+
+  const handleAddSubtask = () => {
+    const title = newSubtask.trim();
+    if (!title) return;
+    setSubtasks(current => [
+      ...current,
+      {id: `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`, title, done: false},
+    ]);
+    setNewSubtask('');
+  };
+
+  const toggleSubtask = id => {
+    setSubtasks(current =>
+      current.map(step => (step.id === id ? {...step, done: !step.done} : step)),
+    );
   };
 
   const handleAddOrEditTask = async () => {
-    if (!taskTitle.trim() || !priority || !dateTime) {
-      // Only mandatory fields are taskTitle, priority, dateTime
-      Alert.alert(
-        'Validation Error',
-        'Please fill Task Title, Priority and Date/Time.',
-      );
+    if (!taskTitle.trim() || !dateTime) {
+      Alert.alert('Task details needed', 'Add a title and choose a due date and time.');
       return;
     }
 
     const data = {
-      taskTitle,
+      taskTitle: taskTitle.trim(),
+      taskInfo: taskInfo.trim(),
+      whyItMatters: whyItMatters.trim(),
+      completionNote: completionNote.trim(),
       priority,
+      category,
+      repeatRule,
+      reminderEnabled,
+      subtasks,
       dateTime,
     };
+    const currentUser = auth().currentUser;
+    if (!currentUser) {
+      Alert.alert('Sign in required', 'Please sign in to save this task.');
+      return;
+    }
 
-    // Only include optional fields if user changed them
-    if (taskInfo.trim()) data.taskInfo = taskInfo;
-
-    if (editingTask?.id) {
-      // UPDATE existing task
-      try {
-        const currentUser = auth().currentUser;
-        if (!currentUser) throw new Error('User not authenticated');
-
-        // Merge old data with new, keep unchanged fields
-        const updatedData = {
-          ...editingTask, // original task data
-          ...data, // only changed fields
-        };
-
+    setSaving(true);
+    try {
+      let savedTask;
+      if (editingTask?.id) {
         await firestore()
           .collection('users')
           .doc(currentUser.uid)
           .collection('tasks')
           .doc(editingTask.id)
-          .update(updatedData);
-
-        console.log('✅ Task updated:', updatedData);
-        handleClose();
-      } catch (err) {
-        console.error('❌ Error updating task:', err);
-        Alert.alert('Error', 'Failed to update task.');
+          .update(data);
+        savedTask = {...editingTask, ...data};
+        dispatch(upsertTask(savedTask));
+      } else {
+        savedTask = await dispatch(
+          uploadTasktoDb({...data, status: 'pending'}),
+        ).unwrap();
       }
-    } else {
-      // ADD new task
-      dispatch(uploadTasktoDb({ ...data, status: 'pending' }));
+
+      if (reminderEnabled && savedTask.status !== 'completed') {
+        try {
+          const permissionGranted = await requestTaskReminderPermission();
+          if (permissionGranted) {
+            const result = await scheduleTaskReminder(savedTask);
+            if (!result.exact && Platform.OS === 'android') {
+              Alert.alert(
+                'Allow precise reminders',
+                'The task is saved, but Android may delay this reminder. Allow exact alarms for on-time alerts.',
+                [
+                  {text: 'Later', style: 'cancel'},
+                  {text: 'Open settings', onPress: () => openExactReminderSettings()},
+                ],
+              );
+            }
+          } else {
+            Alert.alert(
+              'Turn on reminders',
+              'The task is saved. Enable notifications in system settings to receive reminders.',
+              [
+                {text: 'Later', style: 'cancel'},
+                {text: 'Open settings', onPress: () => openAppNotificationSettings()},
+              ],
+            );
+          }
+        } catch (_notificationError) {
+          showMessage('Task saved, but the reminder could not be scheduled.');
+        }
+      } else if (savedTask.id) {
+        await cancelTaskReminder(savedTask.id);
+      }
+
+      onTaskSaved(savedTask);
+      showMessage(editingTask ? 'Task updated.' : 'Task added.');
+      handleClose();
+    } catch (error) {
+      Alert.alert('Could not save task', String(error?.message || error));
+    } finally {
+      setSaving(false);
     }
   };
-  const handleDeleteTask = async () => {
+
+  const handleDeleteTask = () => {
     if (!editingTask?.id) return;
 
-    Alert.alert('Delete Task', 'Are you sure you want to delete this task?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert('Delete task?', 'This task will be removed from your list.', [
+      {text: 'Cancel', style: 'cancel'},
       {
         text: 'Delete',
         style: 'destructive',
@@ -127,19 +204,18 @@ const ModalTask = ({
           try {
             const currentUser = auth().currentUser;
             if (!currentUser) throw new Error('User not authenticated');
-
             await firestore()
               .collection('users')
               .doc(currentUser.uid)
               .collection('tasks')
               .doc(editingTask.id)
               .delete();
-
-            showMessage('Task deleted successfully!');
-            handleClose(); // close modal
-          } catch (err) {
-            console.error('❌ Error deleting task:', err);
-            Alert.alert('Error', 'Failed to delete task.');
+            await cancelTaskReminder(editingTask.id);
+            onTaskDeleted(editingTask.id);
+            showMessage('Task deleted.');
+            handleClose();
+          } catch (error) {
+            Alert.alert('Could not delete task', String(error?.message || error));
           }
         },
       },
@@ -149,151 +225,245 @@ const ModalTask = ({
   return (
     <Modal
       isVisible={isVisible}
-      backdropOpacity={0.6}
-      animationIn={'zoomIn'}
-      animationOut={'slideOutDown'}
-      animationInTiming={700}
-      animationOutTiming={800}
-      onBackButtonPress={handleClose}
       onBackdropPress={handleClose}
-      style={{
-        width: '100%',
-        height: '100%',
-        alignSelf: 'center',
-        margin: 0,
-        padding: 0,
-      }}
+      onBackButtonPress={handleClose}
+      onSwipeComplete={handleClose}
+      swipeDirection={['down']}
+      backdropOpacity={0.42}
+      animationIn="slideInUp"
+      animationOut="slideOutDown"
+      animationInTiming={360}
+      animationOutTiming={260}
+      useNativeDriver
+      useNativeDriverForBackdrop
+      style={styles.modalBackdrop}
+      avoidKeyboard
     >
-      <View style={{ flex: 1 }}>
-        <ScrollView style={{ flex: 1 }} showsVerticalScrollIndicator={false}>
-          <View
-            style={{
-              width: '90%',
-              height: editingTask ? normalize(420) : normalize(380),
-              backgroundColor: Colors.grey_white,
-              marginTop: normalize(190),
-              alignSelf: 'center',
-              borderRadius: normalize(15),
-              paddingHorizontal: normalize(15),
-              paddingVertical: normalize(30),
-            }}
-          >
-            <TextInput1
-              width={'100%'}
-              placeholder={'Task Title'}
-              marginV={normalize(4)}
-              value={taskTitle}
-              onChangeText={setTaskTitle}
+      <KeyboardAvoidingView
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.modalOuter}
+      >
+        <View style={styles.sheetHandle} />
+        <ScrollView
+          style={styles.modal}
+          contentContainerStyle={styles.modalContent}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+        >
+          <Animated.View entering={FadeInDown.duration(380)} style={styles.sheetHeading}>
+            <Text style={styles.eyebrow}>{editingTask ? 'MAKE A SMALL TWEAK' : 'MAKE SPACE FOR IT'}</Text>
+            <Text style={styles.title}>{editingTask ? 'Refine your task.' : 'What matters today?'}</Text>
+            <Text style={styles.subtitle}>Give it a time, a little context, and room to happen.</Text>
+          </Animated.View>
+          <TextInput
+            value={taskTitle}
+            onChangeText={setTaskTitle}
+            placeholder="Give it a clear name"
+            placeholderTextColor={Colors.muted}
+            style={[styles.input, styles.titleInput]}
+            maxLength={120}
+            returnKeyType="next"
+          />
+          <TextInput
+            value={taskInfo}
+            onChangeText={setTaskInfo}
+            placeholder="Description (optional)"
+            placeholderTextColor={Colors.muted}
+            style={[styles.input, styles.multilineInput]}
+            multiline
+            maxLength={500}
+          />
+          <TextInput
+            value={whyItMatters}
+            onChangeText={setWhyItMatters}
+            placeholder="Why this one matters (optional)"
+            placeholderTextColor={Colors.muted}
+            style={[styles.input, styles.memoryInput]}
+            maxLength={240}
+          />
+          {editingTask?.status === 'completed' && (
+            <TextInput
+              value={completionNote}
+              onChangeText={setCompletionNote}
+              placeholder="What happened? (optional memory note)"
+              placeholderTextColor={Colors.muted}
+              style={[styles.input, styles.multilineInput]}
+              multiline
+              maxLength={500}
             />
-            <TextInput1
-              width={'100%'}
-              placeholder={'Task Description (optional)'}
-              marginV={normalize(4)}
-              value={taskInfo}
-              onChangeText={setTaskInfo}
-            />
-            <DateTimePickerComponent
-              dateTime={dateTime}
-              setDateTime={setDateTime}
-            />
+          )}
 
-            {/* Priority Buttons */}
-            <View
-              style={{
-                flexDirection: 'row',
-                height: normalize(35),
-                marginTop: normalize(40),
-              }}
-            >
-              {['High', 'Medium', 'Low'].map(level => {
-                const bgColors = {
-                  High: 'red',
-                  Medium: 'orange',
-                  Low: 'lightgreen',
-                };
-                const isSelected = priority === level;
-                return (
-                  <TouchableOpacity
-                    key={level}
-                    onPress={() => setPriority(level)}
-                    style={{
-                      flex: 1,
-                      backgroundColor: bgColors[level],
-                      justifyContent: 'center',
-                      alignItems: 'center',
-                      opacity: isSelected ? 0.6 : 1,
-                      borderRadius: normalize(14),
-                      marginHorizontal: level === 'Medium' ? normalize(2) : 0,
-                    }}
-                  >
-                    <Text
-                      style={{
-                        color: Colors.grey_white,
-                        fontFamily: Fonts.Poppins_Regular,
-                      }}
-                    >
-                      {level}
-                    </Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
+          <Text style={styles.label}>WHEN</Text>
+          <DateTimePickerComponent dateTime={dateTime} setDateTime={setDateTime} />
 
-            <TouchableOpacity
-              onPress={handleAddOrEditTask}
-              style={{
-                width: '100%',
-                height: normalize(40),
-                backgroundColor: Colors.half_baked,
-                marginTop: normalize(25),
-                shadowColor: 'black',
-                borderRadius: normalize(7),
-                elevation: normalize(6),
-                justifyContent: 'center',
-                alignItems: 'center',
-              }}
-            >
-              <Text
-                style={{
-                  color: Colors.white,
-                  fontFamily: Fonts.Poppins_Regular,
-                  fontSize: normalize(13),
-                }}
-              >
-                {editingTask ? 'Update Task' : 'Add Task'}
-              </Text>
-            </TouchableOpacity>
-            {editingTask?.id && (
-              <TouchableOpacity
-                onPress={handleDeleteTask}
-                style={{
-                  width: '100%',
-                  height: normalize(40),
-                  backgroundColor: 'red',
-                  marginTop: normalize(12),
-                  shadowColor: 'black',
-                  borderRadius: normalize(7),
-                  elevation: normalize(6),
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                }}
-              >
-                <Text
-                  style={{
-                    color: Colors.white,
-                    fontFamily: Fonts.Poppins_Regular,
-                    fontSize: normalize(13),
-                  }}
-                >
-                  Delete Task
-                </Text>
-              </TouchableOpacity>
-            )}
+          <Text style={styles.label}>PRIORITY</Text>
+          <View style={styles.optionRow}>
+            {PRIORITIES.map(value => (
+              <OptionChip
+                key={value}
+                label={value}
+                selected={priority === value}
+                onPress={() => setPriority(value)}
+              />
+            ))}
           </View>
+
+          <Text style={styles.label}>CATEGORY</Text>
+          <View style={styles.optionRow}>
+            {CATEGORIES.map(value => (
+              <OptionChip
+                key={value}
+                label={value}
+                selected={category === value}
+                onPress={() => setCategory(value)}
+              />
+            ))}
+          </View>
+
+          <Text style={styles.label}>REPEAT</Text>
+          <View style={styles.optionRow}>
+            {REPEAT_RULES.map(rule => (
+              <OptionChip
+                key={rule.value}
+                label={rule.label}
+                selected={repeatRule === rule.value}
+                onPress={() => setRepeatRule(rule.value)}
+              />
+            ))}
+          </View>
+
+          <View style={styles.switchRow}>
+            <View style={{flex: 1}}>
+              <Text style={styles.reminderTitle}>A gentle nudge</Text>
+              <Text style={styles.helperText}>A notification at the chosen time on this device</Text>
+            </View>
+            <Switch
+              value={reminderEnabled}
+              onValueChange={setReminderEnabled}
+              trackColor={{false: '#CBD5E1', true: Colors.sea_Green}}
+            />
+          </View>
+
+          <Text style={styles.label}>Checklist</Text>
+          {subtasks.map(step => (
+            <Animated.View key={step.id} layout={Layout.springify().damping(18)} style={styles.subtaskRow}>
+              <AnimatedPressable onPress={() => toggleSubtask(step.id)} style={styles.checkTap}>
+                <View style={[styles.checkMark, step.done && styles.checkMarkDone]}>
+                  {step.done && <Text style={styles.checkGlyph}>✓</Text>}
+                </View>
+              </AnimatedPressable>
+              <Text style={[styles.subtaskText, step.done && styles.subtaskDone]}>
+                {step.title}
+              </Text>
+              <AnimatedPressable
+                style={styles.removeStepButton}
+                onPress={() => setSubtasks(current => current.filter(item => item.id !== step.id))}
+                accessibilityLabel={`Remove ${step.title}`}
+              >
+                <Text style={styles.removeStep}>×</Text>
+              </AnimatedPressable>
+            </Animated.View>
+          ))}
+          <View style={styles.addStepRow}>
+            <TextInput
+              value={newSubtask}
+              onChangeText={setNewSubtask}
+              placeholder="Add a checklist step"
+              placeholderTextColor={Colors.muted}
+              style={[styles.input, styles.stepInput]}
+              onSubmitEditing={handleAddSubtask}
+              returnKeyType="done"
+            />
+            <AnimatedPressable style={styles.addStepButton} onPress={handleAddSubtask}>
+              <Text style={styles.addStepText}>Add</Text>
+            </AnimatedPressable>
+          </View>
+
+          <AnimatedPressable
+            disabled={saving}
+            onPress={handleAddOrEditTask}
+            style={[styles.saveButton, saving && {opacity: 0.65}]}
+          >
+            <Text style={styles.saveButtonText}>
+              {saving ? 'Saving…' : editingTask ? 'Save changes' : 'Add to my day  →'}
+            </Text>
+          </AnimatedPressable>
+          {editingTask?.id && (
+            <AnimatedPressable style={styles.deleteButton} onPress={handleDeleteTask}>
+              <Text style={styles.deleteButtonText}>Delete task</Text>
+            </AnimatedPressable>
+          )}
+          <AnimatedPressable style={styles.cancelButton} onPress={handleClose}>
+            <Text style={styles.cancelText}>Cancel</Text>
+          </AnimatedPressable>
         </ScrollView>
-      </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
+};
+
+const OptionChip = ({label, selected, onPress}) => (
+  <AnimatedPressable
+    onPress={onPress}
+    style={[styles.optionChip, selected && styles.selectedOption]}
+  >
+    <Text style={[styles.optionText, selected && styles.selectedOptionText]}>{label}</Text>
+  </AnimatedPressable>
+);
+
+const styles = {
+  modalBackdrop: {margin: 0, justifyContent: 'flex-end'},
+  modalOuter: {width: '100%', maxHeight: '94%', alignItems: 'center'},
+  sheetHandle: {width: normalize(40), height: normalize(4), borderRadius: 3, backgroundColor: '#C7D0C9', marginBottom: normalize(9)},
+  modal: {width: '100%', maxHeight: '100%', backgroundColor: Colors.canvas, borderTopLeftRadius: normalize(28), borderTopRightRadius: normalize(28)},
+  modalContent: {paddingHorizontal: normalize(21), paddingTop: normalize(10), paddingBottom: normalize(26)},
+  sheetHeading: {marginBottom: normalize(8)},
+  eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(7), letterSpacing: 1.4},
+  title: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(20), lineHeight: normalize(27), marginTop: normalize(5)},
+  subtitle: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(9), lineHeight: normalize(14), marginTop: normalize(2)},
+  input: {
+    minHeight: normalize(44),
+    borderWidth: 1,
+    borderColor: Colors.border,
+    borderRadius: normalize(12),
+    backgroundColor: Colors.surface,
+    paddingHorizontal: normalize(13),
+    marginTop: normalize(8),
+    color: Colors.ink,
+    fontFamily: Fonts.Poppins_Regular,
+    fontSize: normalize(10),
+  },
+  titleInput: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(12), minHeight: normalize(50)},
+  memoryInput: {backgroundColor: '#FAF6EC', borderColor: '#EFE4CD'},
+  multilineInput: {minHeight: normalize(58), textAlignVertical: 'top', paddingTop: normalize(11)},
+  label: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(7), letterSpacing: 1.15, marginTop: normalize(16)},
+  helperText: {fontFamily: Fonts.Poppins_Regular, color: 'rgba(255,255,255,0.68)', fontSize: normalize(8), marginTop: normalize(2)},
+  optionRow: {flexDirection: 'row', flexWrap: 'wrap', marginTop: normalize(3)},
+  optionChip: {paddingVertical: normalize(7), paddingHorizontal: normalize(11), borderWidth: 1, borderColor: Colors.border, borderRadius: normalize(13), marginRight: normalize(6), marginTop: normalize(6), backgroundColor: Colors.surface},
+  selectedOption: {backgroundColor: Colors.forest, borderColor: Colors.forest},
+  optionText: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(8), color: Colors.muted},
+  selectedOptionText: {color: Colors.white},
+  switchRow: {flexDirection: 'row', alignItems: 'center', marginTop: normalize(18), padding: normalize(13), backgroundColor: Colors.forest, borderRadius: normalize(15)},
+  reminderTitle: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(9)},
+  subtaskRow: {flexDirection: 'row', alignItems: 'center', paddingVertical: normalize(7), paddingHorizontal: normalize(10), borderRadius: normalize(11), backgroundColor: Colors.surface, marginTop: normalize(5)},
+  checkTap: {paddingRight: normalize(8), paddingVertical: normalize(2)},
+  checkMark: {width: normalize(17), height: normalize(17), borderWidth: 1, borderColor: '#B7C4BC', borderRadius: normalize(6), alignItems: 'center', justifyContent: 'center'},
+  checkMarkDone: {backgroundColor: Colors.forestLight, borderColor: Colors.forestLight},
+  checkGlyph: {fontSize: normalize(9), color: Colors.white, lineHeight: normalize(11)},
+  subtaskText: {flex: 1, color: Colors.ink, fontFamily: Fonts.Poppins_Regular, fontSize: normalize(8)},
+  subtaskDone: {textDecorationLine: 'line-through', color: Colors.muted},
+  removeStepButton: {paddingHorizontal: normalize(5), paddingVertical: normalize(2)},
+  removeStep: {fontSize: normalize(17), color: '#98A2A0'},
+  addStepRow: {flexDirection: 'row', alignItems: 'center', marginTop: normalize(3)},
+  stepInput: {flex: 1},
+  addStepButton: {paddingHorizontal: normalize(13), paddingVertical: normalize(10), marginLeft: normalize(7), backgroundColor: Colors.mintSoft, borderRadius: normalize(10), marginTop: normalize(8)},
+  addStepText: {fontFamily: Fonts.Poppins_Medium, color: Colors.forest, fontSize: normalize(8)},
+  saveButton: {marginTop: normalize(19), minHeight: normalize(48), paddingVertical: normalize(12), borderRadius: normalize(14), backgroundColor: Colors.forest, alignItems: 'center', justifyContent: 'center', shadowColor: Colors.forest, shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: {width: 0, height: 4}, elevation: 3},
+  saveButtonText: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(10)},
+  deleteButton: {paddingVertical: normalize(12), alignItems: 'center'},
+  deleteButtonText: {fontFamily: Fonts.Poppins_Medium, color: Colors.rose, fontSize: normalize(9)},
+  cancelButton: {paddingVertical: normalize(8), alignItems: 'center'},
+  cancelText: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(9)},
 };
 
 export default ModalTask;

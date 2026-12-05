@@ -1,810 +1,156 @@
-// // import {
-// //   View,
-// //   Text,
-// //   StatusBar,
-// //   Image,
-// //   TouchableOpacity,
-// //   ScrollView,
-// // } from 'react-native';
-// // import React, {useRef, useState} from 'react';
-// // import {Colors, Fonts, Icons} from '../../themes/Themes';
-// // import normalize from '../../utils/normalize';
-// // import TextInput1 from '../../components/TextInput1';
-// // import showMessage from '../../utils/showMessage';
-// // import auth from '@react-native-firebase/auth';
-// // import connectionrequest from '../../utils/NetInfo';
-
-// // const SignUp = props => {
-// //   const [name, setName] = useState('');
-// //   const [email, setEmail] = useState('');
-// //   const [pass, setPass] = useState('');
-// //   const [confirmPass, setConfirmPass] = useState('');
-// //   const emailRef = useRef();
-// //   const passRef = useRef();
-// //   const confirmPassRef = useRef();
-
-// //   function validateEmail(email) {
-// //     var re = /\S+@\S+\.\S+/;
-// //     return re.test(email);
-// //   }
-
-// //   function validatePassword(pass) {
-// //     var vp = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/;
-// //     return vp.test(pass);
-// //   }
-
-// //   function validation() {
-// //     if (name == '') {
-// //       showMessage('Please enter your full name');
-// //     } else if (email == '') {
-// //       showMessage('Please enter your email address');
-// //     } else if (!validateEmail(email)) {
-// //       showMessage('Please enter a valid email address');
-// //     } else if (pass == '') {
-// //       showMessage('Please enter password');
-// //     } else if (!validatePassword(pass)) {
-// //       showMessage(
-// //         'Password must contain Minimum eight characters, at least one letter and one number',
-// //       );
-// //     } else {
-
-// //       auth()
-// //         .createUserWithEmailAndPassword(email, pass)
-// //         .then(() => {
-// //           showMessage('User account created Successfully!');
-// //           props.navigation.navigate('SignIn');
-// //         })
-// //         .catch(error => {
-// //           if (error.code === 'auth/email-already-in-use') {
-// //             console.log('That email address is already in use!');
-// //           }
-
-// //           if (error.code === 'auth/invalid-email') {
-// //             console.log('That email address is invalid!');
-// //           }
-
-// //           console.error(error);
-// //         });
-// //     }
-// //   }
-
-// //   return (
-// //     <View
-// //       style={{
-// //         flex: 1,
-
-// //       }}>
-// //       <ScrollView
-// //         style={{
-// //           flex: 1,
-// //           backgroundColor: Colors.grey_white,
-// //         }}>
-// //         {/* <StatusBar barStyle={'dark-content'} backgroundColor={Colors.white} /> */}
-// //         <StatusBar
-// //           translucent={true}
-// //           backgroundColor="transparent"
-// //           barStyle={'dark-content'}
-// //           showHideTransition={'slide'}
-// //         />
-// //         <Image
-// //           source={Icons.splashCorner}
-// //           style={{
-// //             height: normalize(150),
-// //             width: normalize(150),
-// //             resizeMode: 'contain',
-// //           }}
-// //         />
-// //         <Text
-// //           style={{
-// //             fontSize: normalize(13),
-// //             color: Colors.black,
-// //             fontFamily: Fonts.Mochiy_Regular,
-// //             textAlign: 'center',
-// //             marginTop: normalize(20),
-// //           }}>
-// //           Welcome to Onboard!
-// //         </Text>
-// //         <View
-// //           style={{
-// //             height: normalize(35),
-// //             width: '40%',
-// //             alignSelf: 'center',
-// //             // backgroundColor: Colors.half_baked,
-// //             marginTop: normalize(15),
-// //             marginBottom: normalize(55),
-// //           }}>
-// //           <Text
-// //             style={{
-// //               textAlign: 'center',
-// //               fontFamily: Fonts.Mochiy_Regular,
-// //               fontSize: normalize(9),
-// //               //   color: Colors.black,
-// //             }}>
-// //             Let's help to meet your tasks
-// //           </Text>
-// //         </View>
-// //         <TextInput1
-// //           placeholder={'Enter your full name'}
-// //           value={name}
-// //           onChangeText={e => {
-// //             setName(e);
-// //           }}
-// //           onSubmitEditing={() => {
-// //             emailRef.current.focus();
-// //           }}
-// //         />
-// //         <TextInput1
-// //           placeholder={'Enter your email'}
-// //           value={email}
-// //           refer={emailRef}
-// //           onChangeText={e => {
-// //             setEmail(e);
-// //           }}
-// //           onSubmitEditing={() => {
-// //             passRef.current.focus();
-// //           }}
-// //         />
-// //         <TextInput1
-// //           secureTextEntry={true}
-// //           placeholder={'Enter password'}
-// //           value={pass}
-// //           refer={passRef}
-// //           onChangeText={e => {
-// //             setPass(e);
-// //           }}
-// //           onSubmitEditing={() => {
-// //             confirmPassRef.current.focus();
-// //           }}
-// //         />
-// //         <TextInput1
-// //           secureTextEntry={true}
-// //           placeholder={'Confirm password'}
-// //           value={confirmPass}
-// //           refer={confirmPassRef}
-// //           onChangeText={e => {
-// //             setConfirmPass(e);
-// //           }}
-// //         />
-
-// //         <TouchableOpacity
-// //           onPress={() => {
-// //             validation();
-// //           }}
-// //           style={{
-// //             height: normalize(43),
-// //             width: '80%',
-// //             backgroundColor: Colors.sea_Green,
-// //             alignSelf: 'center',
-// //             marginTop: normalize(40),
-// //             borderRadius: normalize(9),
-// //             justifyContent: 'center',
-// //             alignItems: 'center',
-// //           }}>
-// //           <Text
-// //             style={{
-// //               fontFamily: Fonts.Poppins_SemiBold,
-// //               fontSize: normalize(12),
-// //               color: Colors.white,
-// //             }}>
-// //             Register
-// //           </Text>
-// //         </TouchableOpacity>
-// //         <View
-// //           style={{
-// //             flexDirection: 'row',
-// //             height: normalize(30),
-// //             width: '70%',
-
-// //             alignSelf: 'center',
-// //             marginTop: normalize(17),
-// //             alignItems: 'center',
-// //             justifyContent: 'center',
-// //           }}>
-// //           <Text
-// //             style={{
-// //               fontFamily: Fonts.Mochiy_Regular,
-// //               fontSize: normalize(10),
-// //             }}>
-// //             Already have an account ?
-// //           </Text>
-// //           <TouchableOpacity
-// //             onPress={() => {
-// //               props.navigation.navigate('SignIn');
-// //             }}>
-// //             <Text
-// //               style={{
-// //                 fontFamily: Fonts.Mochiy_Regular,
-// //                 fontSize: normalize(10),
-// //                 color: Colors.sea_Green,
-// //                 marginLeft: normalize(4),
-// //               }}>
-// //               Sign In
-// //             </Text>
-// //           </TouchableOpacity>
-// //         </View>
-// //       </ScrollView>
-// //     </View>
-// //   );
-// // };
-
-// // export default SignUp;
-
-// import {
-//   View,
-//   Text,
-//   StatusBar,
-//   Image,
-//   TouchableOpacity,
-//   ScrollView,
-//   KeyboardAvoidingView,
-//   Platform,
-//   StyleSheet,
-// } from 'react-native';
-// import React, { useRef, useState } from 'react';
-// import { Colors, Fonts, Icons } from '../../themes/Themes';
-// import normalize from '../../utils/normalize';
-// import TextInput1 from '../../components/TextInput1';
-// import showMessage from '../../utils/showMessage';
-// import auth from '@react-native-firebase/auth';
-
-// const SignUp = props => {
-//   const [name, setName] = useState('');
-//   const [email, setEmail] = useState('');
-//   const [pass, setPass] = useState('');
-//   const [confirmPass, setConfirmPass] = useState('');
-
-//   const emailRef = useRef();
-//   const passRef = useRef();
-//   const confirmPassRef = useRef();
-
-//   function validateEmail(email) {
-//     return /\S+@\S+\.\S+/.test(email);
-//   }
-
-//   function validatePassword(pass) {
-//     return /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(pass);
-//   }
-
-//   function validation() {
-//     if (!name) return showMessage('Please enter your full name');
-//     if (!email) return showMessage('Please enter your email');
-//     if (!validateEmail(email)) return showMessage('Invalid email');
-//     if (!pass) return showMessage('Enter password');
-//     if (!validatePassword(pass))
-//       return showMessage('Min 8 chars, 1 letter & 1 number');
-//     if (pass !== confirmPass) return showMessage('Passwords do not match');
-
-//     auth()
-//       .createUserWithEmailAndPassword(email, pass)
-//       .then(() => {
-//         showMessage('Account created!');
-//         props.navigation.navigate('SignIn');
-//       })
-//       .catch(err => {
-//         console.error(err);
-//         showMessage('Something went wrong');
-//       });
-//   }
-
-//   return (
-//     <KeyboardAvoidingView
-//       style={styles.flex}
-//       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-//     >
-//       <ScrollView
-//         contentContainerStyle={styles.container}
-//         showsVerticalScrollIndicator={false}
-//         keyboardShouldPersistTaps="handled"
-//       >
-//         <StatusBar translucent backgroundColor="transparent" />
-
-//         {/* Top Image */}
-//         <Image source={Icons.splashCorner} style={styles.corner} />
-
-//         {/* Title */}
-//        <Text
-//           style={{
-//             fontSize: normalize(17),
-//             color: Colors.black,
-//             fontFamily: Fonts.Mochiy_Regular,
-//             textAlign: 'center',
-//             marginTop: normalize(20),
-//           }}>
-//           Welcome to Onboard!
-//         </Text>
-//         <View
-//           style={{
-//             height: normalize(35),
-//             width: '40%',
-//             alignSelf: 'center',
-//             // backgroundColor: Colors.half_baked,
-//             marginTop: normalize(15),
-//             marginBottom: normalize(55),
-//           }}>
-//           <Text
-//             style={{
-//               textAlign: 'center',
-//               fontFamily: Fonts.Poppins_Regular,
-//               fontSize: normalize(11),
-//               //   color: Colors.black,
-//             }}>
-//             Let's help to meet your tasks
-//           </Text>
-//         </View>
-
-//         {/* Inputs */}
-//         <View style={styles.inputWrapper}>
-//           <TextInput1
-//             placeholder="Full Name"
-//             value={name}
-//             onChangeText={setName}
-//             onSubmitEditing={() => emailRef.current.focus()}
-//           />
-
-//           <TextInput1
-//             placeholder="Email"
-//             value={email}
-//             refer={emailRef}
-//             keyboardType="email-address"
-//             onChangeText={setEmail}
-//             onSubmitEditing={() => passRef.current.focus()}
-//           />
-
-//           <TextInput1
-//             secureTextEntry
-//             placeholder="Password"
-//             value={pass}
-//             refer={passRef}
-//             onChangeText={setPass}
-//             onSubmitEditing={() => confirmPassRef.current.focus()}
-//           />
-
-//           <TextInput1
-//             secureTextEntry
-//             placeholder="Confirm Password"
-//             value={confirmPass}
-//             refer={confirmPassRef}
-//             onChangeText={setConfirmPass}
-//           />
-//         </View>
-
-//         {/* Button */}
-//         <TouchableOpacity style={styles.button} onPress={validation}>
-//           <Text style={styles.buttonText}>Create Account</Text>
-//         </TouchableOpacity>
-
-//         {/* Footer */}
-//         <View style={styles.footer}>
-//           <Text style={styles.footerText}>Already have an account?</Text>
-//           <TouchableOpacity onPress={() => props.navigation.navigate('SignIn')}>
-//             <Text style={styles.link}> Sign In</Text>
-//           </TouchableOpacity>
-//         </View>
-//       </ScrollView>
-//     </KeyboardAvoidingView>
-//   );
-// };
-
-// export default SignUp;
-
-// const styles = StyleSheet.create({
-//   flex: {
-//     flex: 1,
-//     backgroundColor: Colors.grey_white,
-//   },
-//   container: {
-//     flexGrow: 1,
-//     paddingBottom: normalize(30),
-//   },
-//   corner: {
-//     height: normalize(140),
-//     width: normalize(140),
-//     resizeMode: 'contain',
-//   },
-//   title: {
-//     fontSize: normalize(16),
-//     fontFamily: Fonts.Mochiy_Regular,
-//     textAlign: 'center',
-//     color: Colors.black,
-//     marginTop: normalize(10),
-//   },
-//   subtitle: {
-//     fontSize: normalize(10),
-//     fontFamily: Fonts.Poppins_Regular,
-//     textAlign: 'center',
-//     color: '#666',
-//     marginTop: normalize(5),
-//     marginBottom: normalize(20),
-//   },
-//   inputWrapper: {
-//     width: '85%',
-//     alignSelf: 'center',
-//     gap: normalize(12),
-//   },
-//   button: {
-//     height: normalize(45),
-//     width: '85%',
-//     backgroundColor: Colors.sea_Green,
-//     alignSelf: 'center',
-//     marginTop: normalize(25),
-//     borderRadius: normalize(10),
-//     justifyContent: 'center',
-//     alignItems: 'center',
-//     elevation: 3,
-//   },
-//   buttonText: {
-//     fontFamily: Fonts.Poppins_SemiBold,
-//     fontSize: normalize(12),
-//     color: Colors.white,
-//   },
-//   footer: {
-//     flexDirection: 'row',
-//     alignSelf: 'center',
-//     marginTop: normalize(20),
-//   },
-//   footerText: {
-//     fontFamily: Fonts.Mochiy_Regular,
-//     fontSize: normalize(10),
-//   },
-//   link: {
-//     fontFamily: Fonts.Mochiy_Regular,
-//     fontSize: normalize(10),
-//     color: Colors.sea_Green,
-//   },
-// });
-
-import {
-  View,
-  Text,
-  StatusBar,
-  Image,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Animated,
-} from 'react-native';
-import React, { useRef, useState } from 'react';
-import { Colors, Fonts, Icons } from '../../themes/Themes';
+import React, {useRef, useState} from 'react';
+import {Animated as NativeAnimated, KeyboardAvoidingView, Platform, ScrollView, StatusBar, Text, View} from 'react-native';
+import Reanimated, {FadeInDown, FadeInUp} from 'react-native-reanimated';
+import auth from '@react-native-firebase/auth';
+import {Colors, Fonts} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import TextInput1 from '../../components/TextInput1';
+import AnimatedPressable from '../../components/AnimatedPressable';
 import showMessage from '../../utils/showMessage';
-import auth from '@react-native-firebase/auth';
 
-const SignUp = props => {
+const SignUp = ({navigation}) => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
   const [confirmPass, setConfirmPass] = useState('');
-
   const [errors, setErrors] = useState({});
-
+  const [loading, setLoading] = useState(false);
   const emailRef = useRef();
   const passRef = useRef();
   const confirmPassRef = useRef();
   const scrollRef = useRef();
-
   const fieldPositions = useRef({});
+  const shakeName = useRef(new NativeAnimated.Value(0)).current;
+  const shakeEmail = useRef(new NativeAnimated.Value(0)).current;
+  const shakePass = useRef(new NativeAnimated.Value(0)).current;
+  const shakeConfirm = useRef(new NativeAnimated.Value(0)).current;
 
-  const shakeName = useRef(new Animated.Value(0)).current;
-  const shakeEmail = useRef(new Animated.Value(0)).current;
-  const shakePass = useRef(new Animated.Value(0)).current;
-  const shakeConfirm = useRef(new Animated.Value(0)).current;
-
-  const validateEmail = email => /\S+@\S+\.\S+/.test(email);
-  const validatePassword = pass =>
-    /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(pass);
-
+  const validateEmail = value => /\S+@\S+\.\S+/.test(value);
+  const validatePassword = value => /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z\d]{8,}$/.test(value);
   const triggerShake = anim => {
-    Animated.sequence([
-      Animated.timing(anim, {
-        toValue: 10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: -10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: 10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: 0,
-        duration: 50,
-        useNativeDriver: true,
-      }),
+    NativeAnimated.sequence([
+      NativeAnimated.timing(anim, {toValue: 8, duration: 45, useNativeDriver: true}),
+      NativeAnimated.timing(anim, {toValue: -8, duration: 45, useNativeDriver: true}),
+      NativeAnimated.timing(anim, {toValue: 6, duration: 45, useNativeDriver: true}),
+      NativeAnimated.timing(anim, {toValue: 0, duration: 55, useNativeDriver: true}),
     ]).start();
   };
-
   const scrollToField = field => {
     const y = fieldPositions.current[field];
     if (y !== undefined && scrollRef.current) {
-      setTimeout(() => {
-        scrollRef.current.scrollTo({ y: y - 80, animated: true });
-      }, 150);
+      setTimeout(() => scrollRef.current?.scrollTo({y: Math.max(y - 70, 0), animated: true}), 120);
     }
   };
 
-  // const validation = () => {
-  //   let newErrors = {};
+  const validation = async () => {
+    const nextErrors = {};
+    if (!name.trim()) {nextErrors.name = true; triggerShake(shakeName); scrollToField('name');}
+    if (!validateEmail(email.trim())) {nextErrors.email = true; triggerShake(shakeEmail); if (!nextErrors.name) scrollToField('email');}
+    if (!validatePassword(pass)) {nextErrors.pass = true; triggerShake(shakePass); if (!nextErrors.name && !nextErrors.email) scrollToField('pass');}
+    if (!confirmPass || pass !== confirmPass) {nextErrors.confirm = true; triggerShake(shakeConfirm); if (!nextErrors.name && !nextErrors.email && !nextErrors.pass) scrollToField('confirm');}
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length) return;
 
-  //   if (!name.trim()) {
-  //     newErrors.name = true;
-  //     triggerShake(shakeName);
-  //     scrollToField('name');
-  //   }
-
-  //   if (!validateEmail(email)) {
-  //     newErrors.email = true;
-  //     triggerShake(shakeEmail);
-  //     if (!newErrors.name) scrollToField('email');
-  //   }
-
-  //   if (!validatePassword(pass)) {
-  //     newErrors.pass = true;
-  //     triggerShake(shakePass);
-  //     if (!newErrors.name && !newErrors.email) scrollToField('pass');
-  //   }
-
-  //   if (pass !== confirmPass) {
-  //     newErrors.confirm = true;
-  //     triggerShake(shakeConfirm);
-  //     if (!newErrors.name && !newErrors.email && !newErrors.pass)
-  //       scrollToField('confirm');
-  //   }
-
-  //   setErrors(newErrors);
-
-  //   if (Object.keys(newErrors).length > 0) return;
-
-  //   auth()
-  //     .createUserWithEmailAndPassword(email, pass)
-  //     .then(() => {
-  //       showMessage('Account created!');
-  //       props.navigation.navigate('SignIn');
-  //     })
-  //     .catch(() => showMessage('Something went wrong'));
-  // };
-
-  const validation = () => {
-    let newErrors = {};
-
-    if (!name.trim()) {
-      newErrors.name = true;
-      triggerShake(shakeName);
-      scrollToField('name');
+    setLoading(true);
+    try {
+      await auth().createUserWithEmailAndPassword(email.trim(), pass);
+      showMessage('Account created. You can sign in now.');
+      navigation.navigate('SignIn');
+    } catch (error) {
+      showMessage(error?.code === 'auth/email-already-in-use'
+        ? 'An account already exists for this email.'
+        : 'Could not create your account. Please try again.');
+    } finally {
+      setLoading(false);
     }
-
-    if (!email || !validateEmail(email)) {
-      newErrors.email = true;
-      triggerShake(shakeEmail);
-      if (!newErrors.name) scrollToField('email');
-    }
-
-    if (!pass || !validatePassword(pass)) {
-      newErrors.pass = true;
-      triggerShake(shakePass);
-      if (!newErrors.name && !newErrors.email) scrollToField('pass');
-    }
-
-    if (!confirmPass || pass !== confirmPass) {
-      newErrors.confirm = true;
-      triggerShake(shakeConfirm);
-      if (!newErrors.name && !newErrors.email && !newErrors.pass)
-        scrollToField('confirm');
-    }
-
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0) return;
-
-    auth()
-      .createUserWithEmailAndPassword(email, pass)
-      .then(() => {
-        showMessage('Account created!');
-        props.navigation.navigate('SignIn');
-      })
-      .catch(() => showMessage('Something went wrong'));
   };
+
+  const field = (key, shake, inputProps) => (
+    <NativeAnimated.View
+      onLayout={event => {fieldPositions.current[key] = event.nativeEvent.layout.y;}}
+      style={[styles.animatedField, {transform: [{translateX: shake}]}]}
+    >
+      <TextInput1 {...inputProps} error={errors[key]} errorText={fieldErrorText[key]} />
+    </NativeAnimated.View>
+  );
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <StatusBar translucent backgroundColor="transparent" />
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <ScrollView ref={scrollRef} contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <Reanimated.View entering={FadeInDown.duration(400)} style={styles.brandRow}>
+          <View style={styles.brandMark}><Text style={styles.brandCheck}>✓</Text></View>
+          <Text style={styles.brandName}>RememberMe</Text>
+        </Reanimated.View>
 
-        <Image source={Icons.splashCorner} style={styles.corner} />
+        <Reanimated.View entering={FadeInUp.delay(70).duration(430)} style={styles.intro}>
+          <View style={styles.welcomeArt}><Text style={styles.welcomeGlyph}>✦</Text><View style={styles.artDot} /></View>
+          <Text style={styles.eyebrow}>START WITH A FRESH PAGE</Text>
+          <Text style={styles.title}>Make room for what matters.</Text>
+          <Text style={styles.subtitle}>Your own calm, simple place to keep track of the day.</Text>
+        </Reanimated.View>
 
-        <Text style={styles.title}>Welcome to Onboard!</Text>
+        <Reanimated.View entering={FadeInDown.delay(150).springify().damping(18)} style={styles.formCard}>
+          <Text style={styles.fieldLabel}>YOUR NAME</Text>
+          <View style={styles.inputWrapper}>
+            {field('name', shakeName, {placeholder: 'Full name', value: name, onChangeText: setName, returnKeyType: 'next', onSubmitEditing: () => emailRef.current?.focus()})}
+            <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+            {field('email', shakeEmail, {placeholder: 'you@example.com', value: email, refer: emailRef, keyboardType: 'email-address', onChangeText: setEmail, returnKeyType: 'next', onSubmitEditing: () => passRef.current?.focus()})}
+            <Text style={styles.fieldLabel}>PASSWORD</Text>
+            {field('pass', shakePass, {secureTextEntry: true, placeholder: 'At least 8 characters', value: pass, refer: passRef, onChangeText: setPass, returnKeyType: 'next', onSubmitEditing: () => confirmPassRef.current?.focus()})}
+            <Text style={styles.fieldLabel}>CONFIRM PASSWORD</Text>
+            {field('confirm', shakeConfirm, {secureTextEntry: true, placeholder: 'Enter it once more', value: confirmPass, refer: confirmPassRef, onChangeText: setConfirmPass, returnKeyType: 'done', onSubmitEditing: validation})}
+          </View>
+          <Text style={styles.passwordHint}>Use 8+ characters with at least one letter and one number.</Text>
+        </Reanimated.View>
 
-        <Text style={styles.subtitle}>Let's help you manage your tasks</Text>
+        <AnimatedPressable disabled={loading} onPress={validation} style={[styles.button, loading && styles.buttonLoading]}>
+          <Text style={styles.buttonText}>{loading ? 'Creating account…' : 'Create account'}</Text>
+          {!loading && <Text style={styles.buttonArrow}>→</Text>}
+        </AnimatedPressable>
 
-        <View style={styles.inputWrapper}>
-          {/* Name */}
-          <Animated.View
-            onLayout={e =>
-              (fieldPositions.current.name = e.nativeEvent.layout.y)
-            }
-            style={[
-              styles.animated,
-              { transform: [{ translateX: shakeName }] },
-            ]}
-          >
-            <TextInput1
-              placeholder="Full Name"
-              value={name}
-              onChangeText={setName}
-              returnKeyType="next"
-              onSubmitEditing={() => emailRef.current.focus()}
-              error={errors.name}
-              errorText="Name is required"
-            />
-          </Animated.View>
-
-          {/* Email */}
-          <Animated.View
-            onLayout={e =>
-              (fieldPositions.current.email = e.nativeEvent.layout.y)
-            }
-            style={[
-              styles.animated,
-              { transform: [{ translateX: shakeEmail }] },
-            ]}
-          >
-            <TextInput1
-              placeholder="Email"
-              value={email}
-              refer={emailRef}
-              keyboardType="email-address"
-              onChangeText={setEmail}
-              returnKeyType="next"
-              onSubmitEditing={() => passRef.current.focus()}
-              error={errors.email}
-              errorText="Enter valid email"
-            />
-          </Animated.View>
-
-          {/* Password */}
-          <Animated.View
-            onLayout={e =>
-              (fieldPositions.current.pass = e.nativeEvent.layout.y)
-            }
-            style={[
-              styles.animated,
-              { transform: [{ translateX: shakePass }] },
-            ]}
-          >
-            <TextInput1
-              secureTextEntry
-              placeholder="Password"
-              value={pass}
-              refer={passRef}
-              onChangeText={setPass}
-              returnKeyType="next"
-              onSubmitEditing={() => confirmPassRef.current.focus()}
-              error={errors.pass}
-              errorText="Min 8 chars, 1 letter & 1 number"
-            />
-          </Animated.View>
-
-          {/* Confirm */}
-          <Animated.View
-            onLayout={e =>
-              (fieldPositions.current.confirm = e.nativeEvent.layout.y)
-            }
-            style={[
-              styles.animated,
-              { transform: [{ translateX: shakeConfirm }] },
-            ]}
-          >
-            <TextInput1
-              secureTextEntry
-              placeholder="Confirm Password"
-              value={confirmPass}
-              refer={confirmPassRef}
-              onChangeText={setConfirmPass}
-              returnKeyType="done"
-              onSubmitEditing={validation}
-              error={errors.confirm}
-              errorText="Passwords do not match"
-            />
-          </Animated.View>
-        </View>
-
-        <TouchableOpacity style={styles.button} onPress={validation}>
-          <Text style={styles.buttonText}>Create Account</Text>
-        </TouchableOpacity>
-
-        <View style={styles.footer}>
+        <Reanimated.View entering={FadeInUp.delay(240).duration(360)} style={styles.footer}>
           <Text style={styles.footerText}>Already have an account?</Text>
-          <TouchableOpacity onPress={() => props.navigation.navigate('SignIn')}>
-            <Text style={styles.link}> Sign In</Text>
-          </TouchableOpacity>
-        </View>
+          <AnimatedPressable onPress={() => navigation.navigate('SignIn')}><Text style={styles.link}>Sign in</Text></AnimatedPressable>
+        </Reanimated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
-export default SignUp;
+const fieldErrorText = {
+  name: 'Name is required',
+  email: 'Enter a valid email address',
+  pass: 'Use 8+ characters, one letter and one number',
+  confirm: 'Passwords do not match',
+};
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: Colors.grey_white,
-  },
-  container: {
-    flexGrow: 1,
-    paddingBottom: normalize(30),
-  },
-  corner: {
-    height: normalize(140),
-    width: normalize(140),
-    resizeMode: 'contain',
-  },
-  title: {
-    fontSize: normalize(17),
-    fontFamily: Fonts.Mochiy_Regular,
-    textAlign: 'center',
-    color: Colors.black,
-    marginTop: normalize(20),
-  },
-  subtitle: {
-    fontSize: normalize(11),
-    fontFamily: Fonts.Poppins_Regular,
-    textAlign: 'center',
-    color: '#666',
-    marginTop: normalize(10),
-    marginBottom: normalize(30),
-  },
-  inputWrapper: {
-    width: '85%',
-    alignSelf: 'center',
-    gap: normalize(12),
-  },
-  animated: {
-    width: '100%',
-  },
-  button: {
-    height: normalize(45),
-    width: '85%',
-    backgroundColor: Colors.sea_Green,
-    alignSelf: 'center',
-    marginTop: normalize(25),
-    borderRadius: normalize(10),
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 3,
-  },
-  buttonText: {
-    fontFamily: Fonts.Poppins_SemiBold,
-    fontSize: normalize(12),
-    color: Colors.white,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    marginTop: normalize(20),
-  },
-  footerText: {
-    fontFamily: Fonts.Mochiy_Regular,
-    fontSize: normalize(10),
-  },
-  link: {
-    fontFamily: Fonts.Mochiy_Regular,
-    fontSize: normalize(10),
-    color: Colors.sea_Green,
-  },
-});
+const styles = {
+  screen: {flex: 1, backgroundColor: Colors.canvas},
+  content: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: normalize(22), paddingVertical: normalize(34)},
+  brandRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
+  brandMark: {width: normalize(24), height: normalize(24), borderRadius: normalize(8), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, marginRight: normalize(7)},
+  brandCheck: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.mint, fontSize: normalize(13), lineHeight: normalize(17)},
+  brandName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(10)},
+  intro: {alignItems: 'center', marginTop: normalize(19), marginBottom: normalize(12)},
+  welcomeArt: {width: normalize(58), height: normalize(58), borderRadius: normalize(20), backgroundColor: Colors.mintSoft, alignItems: 'center', justifyContent: 'center', marginBottom: normalize(9), overflow: 'hidden'},
+  welcomeGlyph: {fontSize: normalize(29), color: Colors.forestLight},
+  artDot: {position: 'absolute', width: normalize(8), height: normalize(8), borderRadius: normalize(4), backgroundColor: Colors.gold, top: normalize(9), right: normalize(10)},
+  eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(6.5), letterSpacing: 1},
+  title: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(17), textAlign: 'center', marginTop: normalize(4)},
+  subtitle: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(8), textAlign: 'center', marginTop: normalize(2)},
+  formCard: {padding: normalize(13), backgroundColor: Colors.surface, borderRadius: normalize(18), borderWidth: 1, borderColor: Colors.border},
+  inputWrapper: {width: '100%', alignSelf: 'center', marginTop: normalize(3)},
+  animatedField: {width: '100%', marginBottom: normalize(5)},
+  fieldLabel: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(6.5), letterSpacing: 0.9, marginLeft: '7%', marginTop: normalize(4), marginBottom: normalize(1)},
+  passwordHint: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(7), textAlign: 'center', marginTop: normalize(3)},
+  button: {height: normalize(45), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, borderRadius: normalize(13), marginTop: normalize(12), shadowColor: Colors.forest, shadowOpacity: 0.15, shadowRadius: 10, shadowOffset: {width: 0, height: 4}, elevation: 3},
+  buttonLoading: {opacity: 0.65},
+  buttonText: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(9), color: Colors.white},
+  buttonArrow: {fontFamily: Fonts.Poppins_Regular, color: Colors.mint, fontSize: normalize(15), marginLeft: normalize(7)},
+  footer: {flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: normalize(15)},
+  footerText: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(7), marginRight: normalize(5)},
+  link: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(7), color: Colors.forestLight},
+};
+
+export default SignUp;

@@ -1,227 +1,105 @@
-// // import React, {useState} from 'react';
-// // import {View, Text, Button, Platform} from 'react-native';
-// // import DateTimePicker from '@react-native-community/datetimepicker';
-
-// // const DateTimePickerComponent = () => {
-// //   const [date, setDate] = useState(new Date());
-// //   const [mode, setMode] = useState('date'); // 'date' or 'time'
-// //   const [show, setShow] = useState(false);
-
-// //   const onChange = (event, selectedDate) => {
-// //     setShow(false);
-// //     if (selectedDate) {
-// //       setDate(selectedDate);
-// //     }
-// //   };
-
-// //   const showMode = currentMode => {
-// //     setShow(true);
-// //     setMode(currentMode);
-// //   };
-
-// //   const formatAMPM = date => {
-// //     let hours = date.getHours();
-// //     let minutes = date.getMinutes();
-// //     const ampm = hours >= 12 ? 'PM' : 'AM';
-// //     hours = hours % 12;
-// //     hours = hours ? hours : 12; // hour '0' should be '12'
-// //     minutes = minutes < 10 ? '0' + minutes : minutes;
-// //     return hours + ':' + minutes + ' ' + ampm;
-// //   };
-
-// //   return (
-// //     <View style={{padding: 20}}>
-// //       {/* <Text style={{fontSize: 16, marginBottom: 10}}>
-// //         Selected Date: {date.toDateString()}
-// //       </Text>
-// //       <Text style={{fontSize: 16, marginBottom: 10}}>
-// //         Selected Time: {formatAMPM(date)}
-// //       </Text> */}
-
-// //       <Button onPress={() => showMode('date')} title="Select Date" />
-// //       <View style={{height: 10}} />
-// //       <Button onPress={() => showMode('time')} title="Select Time" />
-
-// //       {show && (
-// //         <DateTimePicker
-// //           value={date}
-// //           mode={mode}
-// //           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-// //           is24Hour={false}
-// //           onChange={onChange}
-// //         />
-// //       )}
-// //     </View>
-// //   );
-// // };
-
-// // export default DateTimePickerComponent;
-// import React, {useState} from 'react';
-// import {View, Text, Platform, TouchableOpacity} from 'react-native';
-// import DateTimePicker from '@react-native-community/datetimepicker';
-// import normalize from '../utils/normalize';
-// import {Colors, Fonts} from '../themes/Themes';
-
-// const DateTimePickerComponent = () => {
-//   const [date, setDate] = useState(new Date());
-//   const [mode, setMode] = useState('date');
-//   const [show, setShow] = useState(false);
-
-//   const onChange = (event, selectedDate) => {
-//     setShow(false);
-//     if (selectedDate) {
-//       setDate(selectedDate);
-//     }
-//   };
-
-//   const showPicker = currentMode => {
-//     setShow(true);
-//     setMode(currentMode);
-//   };
-
-//   const formatDate = date => {
-//     return date.toDateString();
-//   };
-
-//   const formatTime = date => {
-//     let hours = date.getHours();
-//     let minutes = date.getMinutes();
-//     const ampm = hours >= 12 ? 'PM' : 'AM';
-//     hours = hours % 12 || 12;
-//     minutes = minutes < 10 ? '0' + minutes : minutes;
-//     return `${hours}:${minutes} ${ampm}`;
-//   };
-
-//   return (
-//     <View style={{marginTop: normalize(20), width: '100%'}}>
-//       <Text
-//         style={{
-//           fontFamily: Fonts.Poppins_Regular,
-//           fontSize: normalize(13),
-//           color: Colors.black,
-//           marginBottom: normalize(10),
-//         }}>
-//         Selected: {formatDate(date)} at {formatTime(date)}
-//       </Text>
-
-//       <View style={{flexDirection: 'row', justifyContent: 'space-between'}}>
-//         <TouchableOpacity
-//           onPress={() => showPicker('date')}
-//           style={{
-//             flex: 1,
-//             backgroundColor: Colors.powder_blue,
-//             paddingVertical: normalize(10),
-//             borderRadius: normalize(10),
-//             alignItems: 'center',
-//             marginRight: normalize(5),
-//           }}>
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Poppins_Regular,
-//               color: Colors.grey_white,
-//             }}>
-//             Select Date
-//           </Text>
-//         </TouchableOpacity>
-
-//         <TouchableOpacity
-//           onPress={() => showPicker('time')}
-//           style={{
-//             flex: 1,
-//             backgroundColor: Colors.powder_blue,
-//             paddingVertical: normalize(10),
-//             borderRadius: normalize(10),
-//             alignItems: 'center',
-//             marginLeft: normalize(5),
-//           }}>
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Poppins_Regular,
-//               color: Colors.grey_white,
-//             }}>
-//             Select Time
-//           </Text>
-//         </TouchableOpacity>
-//       </View>
-
-//       {show && (
-//         <DateTimePicker
-//           value={date}
-//           mode={mode}
-//           display={Platform.OS === 'ios' ? 'spinner' : 'default'}
-//           is24Hour={false}
-//           onChange={onChange}
-//         />
-//       )}
-//     </View>
-//   );
-// };
-
-// export default DateTimePickerComponent;
-import React, {useState} from 'react';
-import {View, Text, TouchableOpacity} from 'react-native';
+import React, {useEffect, useState} from 'react';
+import {Text, View} from 'react-native';
 import DatePicker from 'react-native-date-picker';
+import Animated, {FadeIn} from 'react-native-reanimated';
 import normalize from '../utils/normalize';
 import {Colors, Fonts} from '../themes/Themes';
+import AnimatedPressable from './AnimatedPressable';
+import {toDate} from '../utils/taskHelpers';
 
 const DateTimePickerComponent = ({dateTime, setDateTime}) => {
-  const [date, setDate] = useState(new Date());
   const [open, setOpen] = useState(false);
+  const [pickerDate, setPickerDate] = useState(toDate(dateTime) || new Date());
+  const selectedDate = toDate(dateTime);
+
+  useEffect(() => {
+    setPickerDate(toDate(dateTime) || new Date());
+  }, [dateTime]);
 
   return (
-    <View style={{marginTop: normalize(5), width: '100%'}}>
-      <Text
-        style={{
-          fontFamily: Fonts.Poppins_Regular,
-          fontSize: normalize(10),
-          color: Colors.black,
-          marginBottom: normalize(10),
-          letterSpacing: normalize(2),
-          textAlign: 'center',
-        }}>
-        {date.toDateString()} at{' '}
-        {date.toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'})}
-      </Text>
-
-      <TouchableOpacity
-        onPress={() => setOpen(true)}
-        style={{
-          borderWidth: 1,
-          marginTop: normalize(6),
-          paddingVertical: normalize(10),
-          borderRadius: normalize(10),
-          alignItems: 'center',
-          width: '100%',
-          borderColor: 'grey',
-        }}>
-        <Text
-          style={{
-            fontFamily: Fonts.Poppins_Regular,
-            color: Colors.black,
-            fontSize: normalize(12),
-          }}>
-          Select Date & Time
-        </Text>
-      </TouchableOpacity>
-
+    <>
+      <Animated.View entering={FadeIn.duration(280)}>
+        <AnimatedPressable
+          onPress={() => setOpen(true)}
+          accessibilityRole="button"
+          accessibilityLabel={selectedDate ? 'Change task date and time' : 'Choose task date and time'}
+          style={styles.dateCard}
+        >
+          <View style={styles.calendarTile}>
+            <Text style={styles.calendarGlyph}>◷</Text>
+          </View>
+          <View style={styles.dateTextBlock}>
+            <Text style={styles.dateCaption}>{selectedDate ? 'SCHEDULED FOR' : 'SET A REMINDER'}</Text>
+            <Text style={styles.dateValue}>
+              {selectedDate
+                ? selectedDate.toLocaleDateString(undefined, {
+                    weekday: 'short',
+                    month: 'short',
+                    day: 'numeric',
+                  })
+                : 'Choose date and time'}
+            </Text>
+            {selectedDate && (
+              <Text style={styles.timeValue}>
+                {selectedDate.toLocaleTimeString([], {hour: 'numeric', minute: '2-digit'})}
+              </Text>
+            )}
+          </View>
+          <View style={styles.changePill}>
+            <Text style={styles.changeText}>{selectedDate ? 'Change' : 'Select'}</Text>
+            <Text style={styles.chevron}>›</Text>
+          </View>
+        </AnimatedPressable>
+      </Animated.View>
       <DatePicker
         modal
         open={open}
-        date={date}
+        date={pickerDate}
         mode="datetime"
-        onConfirm={selectedDate => {
+        onConfirm={selected => {
           setOpen(false);
-          setDate(selectedDate);
-          setDateTime(selectedDate);
+          setPickerDate(selected);
+          setDateTime(selected);
         }}
         onCancel={() => setOpen(false)}
-        textColor={Colors.black}
+        textColor={Colors.ink}
         theme="light"
         locale="en"
-        fadeToColor="none"
       />
-    </View>
+    </>
   );
+};
+
+const styles = {
+  dateCard: {
+    minHeight: normalize(67),
+    width: '100%',
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: normalize(11),
+    paddingVertical: normalize(9),
+    marginTop: normalize(4),
+    backgroundColor: Colors.surface,
+    borderRadius: normalize(15),
+    borderWidth: 1,
+    borderColor: Colors.border,
+  },
+  calendarTile: {
+    width: normalize(39),
+    height: normalize(39),
+    borderRadius: normalize(12),
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: Colors.mintSoft,
+  },
+  calendarGlyph: {fontSize: normalize(22), color: Colors.forest, marginTop: normalize(-3)},
+  dateTextBlock: {flex: 1, marginLeft: normalize(10)},
+  dateCaption: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(6.5), letterSpacing: 1, color: Colors.muted},
+  dateValue: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(9), color: Colors.ink, marginTop: normalize(2)},
+  timeValue: {fontFamily: Fonts.Poppins_Regular, fontSize: normalize(8), color: Colors.forestLight, marginTop: normalize(1)},
+  changePill: {flexDirection: 'row', alignItems: 'center', paddingHorizontal: normalize(9), paddingVertical: normalize(6), backgroundColor: Colors.canvas, borderRadius: normalize(9)},
+  changeText: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(7)},
+  chevron: {fontFamily: Fonts.Poppins_Regular, color: Colors.forestLight, fontSize: normalize(14), marginLeft: normalize(4), marginTop: normalize(-1)},
 };
 
 export default DateTimePickerComponent;

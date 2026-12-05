@@ -1,598 +1,125 @@
-// import React, { useEffect, useState } from 'react';
-// import {
-//   View,
-//   Text,
-//   TextInput,
-//   TouchableOpacity,
-//   Image,
-//   ScrollView,
-// } from 'react-native';
-// import firestore from '@react-native-firebase/firestore';
-// import auth from '@react-native-firebase/auth';
-// import { Colors, Fonts } from '../../themes/Themes';
-// import normalize from '../../utils/normalize';
-// import showMessage from '../../utils/showMessage';
-
-// const CompleteProfile = ({ navigation, onProfileComplete }) => {
-//   const [name, setName] = useState('');
-//   const [mobile, setMobile] = useState('');
-//   const [avatars, setAvatars] = useState([]);
-//   const [selectedAvatar, setSelectedAvatar] = useState(null);
-//   const [loading, setLoading] = useState(false);
-
-//   useEffect(() => {
-//     if (name.trim().length > 1) {
-//       const [firstName, ...rest] = name.trim().split(' ');
-//       const lastName = rest.join(' ');
-//       const urls = Array.from({ length: 5 }).map(
-//         (_, i) =>
-//           `https://api.dicebear.com/9.x/initials/png?seed=${firstName}_${
-//             lastName || i
-//           }`,
-//       );
-//       setAvatars(urls);
-//     }
-//   }, [name]);
-
-//   const handleSaveProfile = async () => {
-//     if (!name || !mobile || !selectedAvatar) {
-//       showMessage('Please fill all fields and select an avatar.');
-//       return;
-//     }
-//     setLoading(true);
-//     try {
-//       const uid = auth().currentUser?.uid;
-//       await firestore().collection('users').doc(uid).set({
-//         name,
-//         mobile,
-//         avatar: selectedAvatar,
-//         createdAt: firestore.FieldValue.serverTimestamp(),
-//       });
-
-//       showMessage('Profile completed successfully!');
-//       if (onProfileComplete) {
-//         await onProfileComplete(); // 🔁 recheck firestore
-//       }
-//       navigation.replace('DrawerSection');
-//     } catch (err) {
-//       console.error('Error saving profile:', err);
-//       showMessage('Something went wrong.');
-//     } finally {
-//       setLoading(false);
-//     }
-//   };
-
-//   return (
-//     <ScrollView
-//       contentContainerStyle={{
-//         flexGrow: 1,
-//         backgroundColor: Colors.white,
-//         padding: normalize(20),
-//       }}
-//     >
-//       <Text
-//         style={{
-//           fontFamily: Fonts.Poppins_SemiBold,
-//           fontSize: normalize(15),
-//           textAlign: 'center',
-//           marginBottom: normalize(20),
-//         }}
-//       >
-//         Complete Your Profile
-//       </Text>
-
-//       <TextInput
-//         placeholder="Enter your full name"
-//         value={name}
-//         onChangeText={setName}
-//         style={{
-//           borderWidth: 1,
-//           borderColor: Colors.grey,
-//           borderRadius: 8,
-//           padding: 10,
-//           marginBottom: 15,
-//         }}
-//       />
-
-//       <TextInput
-//         placeholder="Enter mobile number"
-//         keyboardType="phone-pad"
-//         value={mobile}
-//         onChangeText={setMobile}
-//         style={{
-//           borderWidth: 1,
-//           borderColor: Colors.grey,
-//           borderRadius: 8,
-//           padding: 10,
-//           marginBottom: 15,
-//         }}
-//       />
-
-//       {avatars.length > 0 && (
-//         <>
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Poppins_Medium,
-//               fontSize: normalize(12),
-//               marginBottom: 10,
-//             }}
-//           >
-//             Choose an Avatar:
-//           </Text>
-
-//           <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-//             {avatars.map((url, index) => (
-//               <TouchableOpacity
-//                 key={index}
-//                 onPress={() => setSelectedAvatar(url)}
-//                 style={{
-//                   borderWidth: selectedAvatar === url ? 2 : 0,
-//                   borderColor: Colors.sea_Green,
-//                   borderRadius: 50,
-//                   marginRight: 10,
-//                 }}
-//               >
-//                 <Image
-//                   source={{ uri: url }}
-//                   style={{
-//                     width: 70,
-//                     height: 70,
-//                     borderRadius: 35,
-//                   }}
-//                 />
-//               </TouchableOpacity>
-//             ))}
-//           </ScrollView>
-//         </>
-//       )}
-
-//       <TouchableOpacity
-//         onPress={handleSaveProfile}
-//         disabled={loading}
-//         style={{
-//           height: normalize(43),
-//           width: '100%',
-//           backgroundColor: Colors.sea_Green,
-//           marginTop: normalize(30),
-//           borderRadius: normalize(9),
-//           justifyContent: 'center',
-//           alignItems: 'center',
-//         }}
-//       >
-//         <Text
-//           style={{
-//             fontFamily: Fonts.Poppins_SemiBold,
-//             fontSize: normalize(12),
-//             color: Colors.white,
-//           }}
-//         >
-//           {loading ? 'Saving...' : 'Save Profile'}
-//         </Text>
-//       </TouchableOpacity>
-//     </ScrollView>
-//   );
-// };
-
-// export default CompleteProfile;
-
-import React, { useEffect, useRef, useState } from 'react';
+import React, {useState} from 'react';
 import {
-  View,
-  Text,
-  TouchableOpacity,
-  Image,
-  ScrollView,
+  Alert,
   KeyboardAvoidingView,
   Platform,
-  Animated,
-  StyleSheet,
+  ScrollView,
+  Text,
+  View,
 } from 'react-native';
+import Animated, {FadeInDown, FadeInUp} from 'react-native-reanimated';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth';
-import { Colors, Fonts } from '../../themes/Themes';
+import {Colors, Fonts} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import showMessage from '../../utils/showMessage';
 import TextInput1 from '../../components/TextInput1';
+import ProfileAvatar from '../../components/ProfileAvatar';
+import AnimatedPressable from '../../components/AnimatedPressable';
 
-const CompleteProfile = ({ navigation, onProfileComplete }) => {
+const AVATARS = ['🙂', '😄', '😎', '🤓', '🧠', '🌻', '🐼', '🚀'];
+
+const CompleteProfile = ({onProfileComplete}) => {
   const [name, setName] = useState('');
-  const [mobile, setMobile] = useState('');
-  const [avatars, setAvatars] = useState([]);
-  const [selectedAvatar, setSelectedAvatar] = useState(null);
+  const [avatarEmoji, setAvatarEmoji] = useState('🙂');
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({});
-
-  const scrollRef = useRef();
-  const mobileRef = useRef();
-
-  const fieldPositions = useRef({});
-  const shakeName = useRef(new Animated.Value(0)).current;
-  const shakeMobile = useRef(new Animated.Value(0)).current;
-  const [age, setAge] = useState('');
-  const [gender, setGender] = useState('');
-
-  const ageRef = useRef();
-
-  const shakeAge = useRef(new Animated.Value(0)).current;
-  const shakeGender = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    if (name.trim().length > 1) {
-      const [firstName, ...rest] = name.trim().split(' ');
-      const lastName = rest.join(' ');
-
-      const styles = ['initials', 'adventurer', 'avataaars', 'micah'];
-
-      const urls = Array.from({ length: 8 }).map((_, i) => {
-        const style = styles[i % styles.length];
-
-        // 🔥 FORCE DIFFERENT LOOKS
-        const seed = `${firstName}_${lastName}_${Math.random()}_${i}`;
-
-        return `https://api.dicebear.com/9.x/${style}/png?seed=${seed}&v=${Date.now()}`;
-      });
-
-      setAvatars(urls);
-    }
-  }, [name]);
-
-  const triggerShake = anim => {
-    Animated.sequence([
-      Animated.timing(anim, {
-        toValue: 10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: -10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: 10,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-      Animated.timing(anim, {
-        toValue: 0,
-        duration: 50,
-        useNativeDriver: true,
-      }),
-    ]).start();
-  };
-
-  const scrollToField = field => {
-    const y = fieldPositions.current[field];
-    if (y !== undefined && scrollRef.current) {
-      setTimeout(() => {
-        scrollRef.current.scrollTo({ y: y - 80, animated: true });
-      }, 150);
-    }
-  };
-
-  const validateMobile = num =>
-    /^[6-9]\d{9}$/.test(num) && !/^(\d)\1{9}$/.test(num);
 
   const handleSaveProfile = async () => {
-    let newErrors = {};
-
-    if (!name.trim()) {
-      newErrors.name = true;
-      triggerShake(shakeName);
-      scrollToField('name');
+    const fullName = name.trim();
+    if (!fullName) {
+      Alert.alert('Name needed', 'Add a name to personalize your reminders.');
+      return;
     }
 
-    if (!validateMobile(mobile)) {
-      newErrors.mobile = true;
-      triggerShake(shakeMobile);
-      if (!newErrors.name) scrollToField('mobile');
+    const uid = auth().currentUser?.uid;
+    if (!uid) {
+      showMessage('Please sign in again to finish setup.');
+      return;
     }
-    if (!age || isNaN(age) || Number(age) < 10) {
-      newErrors.age = true;
-      triggerShake(shakeAge);
-      if (!newErrors.name && !newErrors.mobile) scrollToField('age');
-    }
-
-    if (!gender) {
-      newErrors.gender = true;
-      triggerShake(shakeGender);
-      if (!newErrors.name && !newErrors.mobile && !newErrors.age)
-        scrollToField('gender');
-    }
-
-    if (!selectedAvatar) {
-      showMessage('Please select an avatar');
-      if (!newErrors.name && !newErrors.mobile)
-        scrollRef.current.scrollToEnd({ animated: true });
-    }
-
-    setErrors(newErrors);
-
-    if (Object.keys(newErrors).length > 0 || !selectedAvatar) return;
 
     setLoading(true);
     try {
-      const uid = auth().currentUser?.uid;
+      await firestore().collection('users').doc(uid).set(
+        {
+          fullName,
+          avatarEmoji,
+          createdAt: firestore.FieldValue.serverTimestamp(),
+        },
+        {merge: true},
+      );
 
-      await firestore().collection('users').doc(uid).set({
-        fullName,
-        mobile,
-        age,
-        gender,
-        avatarUrl: selectedAvatar,
-        createdAt: firestore.FieldValue.serverTimestamp(),
-      });
-
-      showMessage('Profile completed successfully!');
-
-      if (onProfileComplete) {
-        await onProfileComplete();
-      }
-
-      navigation.replace('DrawerSection');
-    } catch (err) {
-      console.error(err);
-      showMessage('Something went wrong.');
+      await onProfileComplete?.();
+      showMessage('Profile saved.');
+    } catch (error) {
+      showMessage('Could not save your profile. Please try again.');
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        ref={scrollRef}
-        contentContainerStyle={styles.container}
-        keyboardShouldPersistTaps="handled"
-        showsVerticalScrollIndicator={false}
-      >
-        <Text style={styles.title}>Complete Your Profile</Text>
-
-        {/* NAME */}
-        <Animated.View
-          onLayout={e => (fieldPositions.current.name = e.nativeEvent.layout.y)}
-          style={{
-            transform: [{ translateX: shakeName }],
-            marginBottom: normalize(12),
-          }}
-        >
-          <TextInput1
-            placeholder="Full Name"
-            value={name}
-            onChangeText={text => {
-              setName(text);
-              if (errors.name) setErrors(prev => ({ ...prev, name: false }));
-            }}
-            returnKeyType="next"
-            onSubmitEditing={() => mobileRef.current.focus()}
-            error={errors.name}
-            errorText="Name is required"
-          />
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeInDown.duration(420)} style={styles.intro}>
+          <Text style={styles.eyebrow}>ONE LAST THING</Text>
+          <Text style={styles.title}>Make it feel like yours.</Text>
+          <Text style={styles.subtitle}>A name and a small detail help make your reminders feel more personal.</Text>
         </Animated.View>
 
-        {/* MOBILE */}
-        <Animated.View
-          onLayout={e =>
-            (fieldPositions.current.mobile = e.nativeEvent.layout.y)
-          }
-          style={{
-            transform: [{ translateX: shakeMobile }],
-            marginBottom: normalize(12),
-          }}
-        >
-          <TextInput1
-            placeholder="Mobile Number"
-            value={mobile}
-            refer={mobileRef}
-            keyboardType="phone-pad"
-            onChangeText={text => {
-              setMobile(text);
-              if (errors.mobile)
-                setErrors(prev => ({ ...prev, mobile: false }));
-            }}
-            returnKeyType="done"
-            onSubmitEditing={handleSaveProfile}
-            error={errors.mobile}
-            errorText="Enter valid mobile number"
-          />
-        </Animated.View>
-
-        <Animated.View
-          onLayout={e => (fieldPositions.current.age = e.nativeEvent.layout.y)}
-          style={{
-            transform: [{ translateX: shakeAge }],
-            marginBottom: normalize(12),
-          }}
-        >
-          <TextInput1
-            placeholder="Age"
-            value={age}
-            refer={ageRef}
-            keyboardType="numeric"
-            onChangeText={text => {
-              setAge(text);
-              if (errors.age) setErrors(prev => ({ ...prev, age: false }));
-            }}
-            returnKeyType="done"
-            onSubmitEditing={() => {}}
-            error={errors.age}
-            errorText="Enter valid age"
-          />
-        </Animated.View>
-
-        <Animated.View
-          onLayout={e =>
-            (fieldPositions.current.gender = e.nativeEvent.layout.y)
-          }
-          style={{
-            transform: [{ translateX: shakeGender }],
-            marginBottom: normalize(12),
-          }}
-        >
-          <Text style={styles.avatarTitle}>You identify as</Text>
-
-          <View style={styles.radioContainer}>
-            {['Him', 'Her', 'They/Them', 'Other'].map(item => (
-              <TouchableOpacity
-                key={item}
-                style={styles.radioItem}
-                onPress={() => {
-                  setGender(item);
-                  if (errors.gender)
-                    setErrors(prev => ({ ...prev, gender: false }));
-                }}
-              >
-                <View style={styles.radioOuter}>
-                  {gender === item && <View style={styles.radioInner} />}
-                </View>
-                <Text style={styles.radioText}>{item}</Text>
-              </TouchableOpacity>
+        <Animated.View entering={FadeInDown.delay(100).springify().damping(18)} style={styles.profileCard}>
+          <View style={styles.avatarPreview}>
+            <ProfileAvatar name={name} avatarEmoji={avatarEmoji} size={64} />
+          </View>
+          <Text style={styles.fieldLabel}>YOUR NAME</Text>
+          <TextInput1 placeholder="What should we call you?" value={name} onChangeText={setName} returnKeyType="done" onSubmitEditing={handleSaveProfile} />
+          <Text style={[styles.fieldLabel, styles.avatarLabel]}>CHOOSE A LOCAL AVATAR</Text>
+          <View style={styles.avatarGrid}>
+            {AVATARS.map((avatar, index) => (
+              <Animated.View key={avatar} entering={FadeInUp.delay(140 + index * 35).duration(260)}>
+                <AnimatedPressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Select ${avatar} avatar`}
+                  onPress={() => setAvatarEmoji(avatar)}
+                  style={[styles.avatarOption, avatarEmoji === avatar && styles.avatarOptionSelected]}
+                >
+                  <Text style={styles.avatarEmoji}>{avatar}</Text>
+                  {avatarEmoji === avatar && <View style={styles.selectedDot}><Text style={styles.selectedCheck}>✓</Text></View>}
+                </AnimatedPressable>
+              </Animated.View>
             ))}
           </View>
-
-          {errors.gender && (
-            <Text style={styles.errorText}>Please select one option</Text>
-          )}
         </Animated.View>
 
-        {/* AVATARS */}
-        {avatars.length > 0 && (
-          <>
-            <Text style={styles.avatarTitle}>Choose an Avatar</Text>
-
-            <ScrollView horizontal showsHorizontalScrollIndicator={false}>
-              {avatars.map((url, index) => (
-                <TouchableOpacity
-                  key={index}
-                  onPress={() => setSelectedAvatar(url)}
-                  style={[
-                    styles.avatarWrapper,
-                    selectedAvatar === url && styles.selectedAvatar,
-                  ]}
-                >
-                  <Image source={{ uri: url }} style={styles.avatar} />
-                </TouchableOpacity>
-              ))}
-            </ScrollView>
-          </>
-        )}
-
-        {/* BUTTON */}
-        <TouchableOpacity
-          onPress={handleSaveProfile}
-          disabled={loading}
-          style={styles.button}
-        >
-          <Text style={styles.buttonText}>
-            {loading ? 'Saving...' : 'Save Profile'}
-          </Text>
-        </TouchableOpacity>
+        <AnimatedPressable onPress={handleSaveProfile} disabled={loading} style={[styles.continueButton, loading && styles.buttonLoading]}>
+          <Text style={styles.continueText}>{loading ? 'Saving…' : 'Continue'}</Text>
+          {!loading && <Text style={styles.arrow}>→</Text>}
+        </AnimatedPressable>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
+const styles = {
+  screen: {flex: 1, backgroundColor: Colors.canvas},
+  content: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: normalize(24), paddingVertical: normalize(35)},
+  intro: {alignItems: 'center', marginBottom: normalize(20)},
+  eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(7), letterSpacing: 1.3},
+  title: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(20), textAlign: 'center', marginTop: normalize(5)},
+  subtitle: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(9), lineHeight: normalize(15), textAlign: 'center', marginTop: normalize(5), maxWidth: normalize(265)},
+  profileCard: {backgroundColor: Colors.surface, borderRadius: normalize(22), borderWidth: 1, borderColor: Colors.border, padding: normalize(17), shadowColor: Colors.forest, shadowOpacity: 0.06, shadowRadius: 15, shadowOffset: {width: 0, height: 5}, elevation: 2},
+  avatarPreview: {width: normalize(76), height: normalize(76), borderRadius: normalize(38), backgroundColor: Colors.mintSoft, alignSelf: 'center', alignItems: 'center', justifyContent: 'center', marginBottom: normalize(15)},
+  fieldLabel: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(7), letterSpacing: 1, marginLeft: '7%', marginBottom: normalize(2)},
+  avatarLabel: {marginTop: normalize(17), marginLeft: 0, textAlign: 'center'},
+  avatarGrid: {flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', marginTop: normalize(5)},
+  avatarOption: {width: normalize(43), height: normalize(43), borderRadius: normalize(15), borderWidth: 1, borderColor: Colors.border, backgroundColor: Colors.canvas, alignItems: 'center', justifyContent: 'center', margin: normalize(4)},
+  avatarOptionSelected: {backgroundColor: Colors.mintSoft, borderColor: Colors.forestLight},
+  avatarEmoji: {fontSize: normalize(22)},
+  selectedDot: {position: 'absolute', right: normalize(-3), top: normalize(-3), width: normalize(13), height: normalize(13), borderRadius: normalize(7), backgroundColor: Colors.forest, alignItems: 'center', justifyContent: 'center'},
+  selectedCheck: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(8), lineHeight: normalize(10)},
+  continueButton: {height: normalize(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, borderRadius: normalize(14), marginTop: normalize(16), shadowColor: Colors.forest, shadowOpacity: 0.17, shadowRadius: 12, shadowOffset: {width: 0, height: 5}, elevation: 3},
+  buttonLoading: {opacity: 0.65},
+  continueText: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(10)},
+  arrow: {fontFamily: Fonts.Poppins_Regular, color: Colors.mint, fontSize: normalize(16), marginLeft: normalize(8), marginTop: normalize(-2)},
+};
+
 export default CompleteProfile;
-
-const styles = StyleSheet.create({
-  flex: { flex: 1, backgroundColor: Colors.white },
-
-  container: {
-    flexGrow: 1,
-    padding: normalize(20),
-  },
-
-  title: {
-    fontFamily: Fonts.Poppins_SemiBold,
-    fontSize: normalize(15),
-    textAlign: 'center',
-    marginBottom: normalize(20),
-    marginTop: normalize(30),
-  },
-
-  avatarTitle: {
-    fontFamily: Fonts.Poppins_Medium,
-    fontSize: normalize(12),
-    marginTop: normalize(15),
-    marginBottom: normalize(10),
-  },
-
-  avatarWrapper: {
-    marginRight: 10,
-    borderRadius: 50,
-    // backgroundColor: 'red',
-    height: normalize(70),
-    width: normalize(70),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  selectedAvatar: {
-    borderWidth: 2,
-    borderColor: Colors.sea_Green,
-  },
-
-  avatar: {
-    width: 70,
-    height: 70,
-    borderRadius: 35,
-  },
-
-  button: {
-    height: normalize(45),
-    backgroundColor: Colors.sea_Green,
-    marginTop: normalize(30),
-    borderRadius: normalize(10),
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-
-  buttonText: {
-    fontFamily: Fonts.Poppins_SemiBold,
-    fontSize: normalize(12),
-    color: Colors.white,
-  },
-  radioContainer: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: normalize(10),
-  },
-
-  radioItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginRight: normalize(15),
-    marginBottom: normalize(10),
-  },
-
-  radioOuter: {
-    height: 18,
-    width: 18,
-    borderRadius: 9,
-    borderWidth: 2,
-    borderColor: Colors.sea_Green,
-    justifyContent: 'center',
-    alignItems: 'center',
-    marginRight: 6,
-  },
-
-  radioInner: {
-    height: 8,
-    width: 8,
-    borderRadius: 4,
-    backgroundColor: Colors.sea_Green,
-  },
-
-  radioText: {
-    fontSize: normalize(11),
-    fontFamily: Fonts.Poppins_Regular,
-  },
-
-  errorText: {
-    color: '#EF4444',
-    fontSize: normalize(10),
-    marginTop: 4,
-  },
-});

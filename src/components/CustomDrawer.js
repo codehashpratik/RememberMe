@@ -1,370 +1,356 @@
+import React, {useCallback, useEffect, useState} from 'react';
 import {
-  View,
-  Text,
-  Image,
-  TouchableOpacity,
+  Alert,
+  Modal,
+  Platform,
   ScrollView,
   Share,
-  Linking,
-  Platform,
-  Alert,
+  Text,
+  TextInput,
+  View,
 } from 'react-native';
-import React, { useEffect, useState } from 'react';
-import { Colors, Fonts, Icons } from '../themes/Themes';
-import normalize from '../utils/normalize';
+import Animated, {FadeInDown} from 'react-native-reanimated';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
-import AvatarPickerModal from './AvatarPickerModal';
-import { UpdateProfileAvatar } from '../redux/reducer/ProfileReducer';
-import { useDispatch } from 'react-redux';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { signOut } from '../redux/reducer/AuthReducer';
+import {useDispatch} from 'react-redux';
+import {Colors, Fonts} from '../themes/Themes';
+import normalize from '../utils/normalize';
+import AvatarPickerModal from './AvatarPickerModal';
+import AnimatedPressable from './AnimatedPressable';
+import ProfileAvatar from './ProfileAvatar';
+import {UpdateProfileAvatar} from '../redux/reducer/ProfileReducer';
+import {signOut} from '../redux/reducer/AuthReducer';
+import {clearTaskList, getTaskList} from '../redux/reducer/TaskReducer';
+import showMessage from '../utils/showMessage';
+import {
+  cancelAllTaskReminders,
+  getExactReminderAccess,
+  openAppNotificationSettings,
+  openExactReminderSettings,
+  requestTaskReminderPermission,
+  syncTaskReminders,
+} from '../utils/TaskNotifications';
+import {toDate} from '../utils/taskHelpers';
 
 const CustomDrawer = props => {
+  const {state, descriptors, navigation} = props;
   const [userName, setUserName] = useState('');
-  const [userAvatar, setUserAvatar] = useState(null);
-  const { state, descriptors, navigation } = props;
+  const [avatarEmoji, setAvatarEmoji] = useState('');
   const [avatarModalVisible, setAvatarModalVisible] = useState(false);
-  const [selectedAvatar, setSelectedAvatar] = useState(null);
+  const [backupModalVisible, setBackupModalVisible] = useState(false);
+  const [backupText, setBackupText] = useState('');
   const dispatch = useDispatch();
 
-  const fetchUserProfile = async () => {
+  const fetchUserProfile = useCallback(async () => {
     const uid = auth().currentUser?.uid;
     if (!uid) return;
-
     try {
-      const doc = await firestore().collection('users').doc(uid).get();
-      if (doc.exists) {
-        const data = doc.data();
-        setUserName(data.fullName || '');
-        setUserAvatar(data.avatarUrl || null); // <-- this is key
+      const snapshot = await firestore().collection('users').doc(uid).get();
+      if (snapshot.exists) {
+        setUserName(snapshot.data()?.fullName || '');
+        setAvatarEmoji(snapshot.data()?.avatarEmoji || '');
       }
-    } catch (err) {
-      console.error('Error fetching user profile:', err);
+    } catch (_error) {
+      // The drawer remains usable if optional profile data is unavailable.
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchUserProfile();
+  }, [fetchUserProfile]);
+
+  const handleShare = async () => {
+    try {
+      await Share.share({
+        message: 'I use RememberMe to keep track of tasks and things I do not want to forget. Ask me for the APK if you want to try it.',
+        title: 'RememberMe',
+      });
+    } catch (_error) {
+      Alert.alert('Sharing unavailable', 'Please try sharing again.');
     }
   };
 
-  const handleTellAFriend = async () => {
-    console.log('this much');
+  const handleExport = async () => {
+    const uid = auth().currentUser?.uid;
+    if (!uid) return;
     try {
-      const message = `Check out this awesome app: https://yourapp.link`;
-
-      // On Android you can try to open WhatsApp directly
-      if (Platform.OS === 'android') {
-        const url = `whatsapp://send?text=${encodeURIComponent(message)}`;
-        const supported = await Linking.canOpenURL(url);
-        if (supported) {
-          await Linking.openURL(url);
-          return;
-        }
-      }
-
-      // Fallback: open system share sheet
-      const result = await Share.share({
-        message,
-        title: 'Share with a friend',
-        url: 'https://yourapp.link', // optional, some apps may use it
+      const snapshot = await firestore()
+        .collection('users')
+        .doc(uid)
+        .collection('tasks')
+        .get();
+      const tasks = snapshot.docs.map(document => {
+        const task = document.data();
+        return {
+          ...task,
+          id: document.id,
+          dateTime: toDate(task.dateTime)?.toISOString() || null,
+          createdAt: toDate(task.createdAt)?.toISOString() || null,
+          completedAt: toDate(task.completedAt)?.toISOString() || null,
+        };
       });
-
-      if (result.action === Share.sharedAction) {
-        if (result.activityType) {
-          console.log('Shared with activity type: ', result.activityType);
-        } else {
-          console.log('Shared successfully');
-        }
-      } else if (result.action === Share.dismissedAction) {
-        console.log('Share dismissed');
-      }
+      const backup = JSON.stringify(
+        {format: 'rememberme-backup-v1', exportedAt: new Date().toISOString(), tasks},
+        null,
+        2,
+      );
+      await Share.share({message: backup, title: 'RememberMe task backup'});
     } catch (error) {
-      Alert.alert('Error', 'Unable to share: ' + error.message);
+      Alert.alert('Backup failed', String(error?.message || error));
+    }
+  };
+
+  const handleImport = async () => {
+    const currentUser = auth().currentUser;
+    if (!currentUser) return;
+
+    try {
+      const parsed = JSON.parse(backupText.trim());
+      const importedTasks = Array.isArray(parsed) ? parsed : parsed.tasks;
+      if (!Array.isArray(importedTasks)) {
+        throw new Error('This backup does not contain a task list.');
+      }
+
+      const tasksCollection = firestore()
+        .collection('users')
+        .doc(currentUser.uid)
+        .collection('tasks');
+      for (let offset = 0; offset < importedTasks.length; offset += 450) {
+        const batch = firestore().batch();
+        importedTasks.slice(offset, offset + 450).forEach(task => {
+          if (!task?.taskTitle || !toDate(task.dateTime)) return;
+          const taskRef = task.id ? tasksCollection.doc(task.id) : tasksCollection.doc();
+          const restored = {...task};
+          delete restored.id;
+          delete restored.createdAt;
+          delete restored.completedAt;
+          batch.set(
+            taskRef,
+            {
+              ...restored,
+              dateTime: toDate(task.dateTime),
+              createdAt: firestore.FieldValue.serverTimestamp(),
+              ...(task.completedAt
+                ? {completedAt: toDate(task.completedAt)}
+                : {}),
+            },
+            {merge: true},
+          );
+        });
+        await batch.commit();
+      }
+
+      const tasks = await dispatch(getTaskList()).unwrap();
+      await syncTaskReminders(tasks);
+      setBackupText('');
+      setBackupModalVisible(false);
+      showMessage(`Restored ${importedTasks.length} task(s).`);
+      // Local notifications are recreated for the restored upcoming tasks by Home.
+      return tasks;
+    } catch (error) {
+      Alert.alert('Could not restore backup', String(error?.message || error));
+    }
+  };
+
+  const handleReminderSettings = async () => {
+    const allowed = await requestTaskReminderPermission();
+    if (!allowed) {
+      Alert.alert(
+        'Allow notifications',
+        'Enable notifications in system settings to receive task reminders.',
+        [
+          {text: 'Later', style: 'cancel'},
+          {text: 'Open settings', onPress: () => openAppNotificationSettings()},
+        ],
+      );
+      return;
+    }
+
+    if (Platform.OS === 'android' && !(await getExactReminderAccess())) {
+      Alert.alert(
+        'Allow precise reminders',
+        'Android can delay reminders unless exact alarms are allowed for RememberMe.',
+        [
+          {text: 'Later', style: 'cancel'},
+          {text: 'Open settings', onPress: () => openExactReminderSettings()},
+        ],
+      );
+    } else {
+      showMessage('Task reminders are ready on this device.');
     }
   };
 
   const handleLogout = async () => {
     try {
-      await AsyncStorage.removeItem('USER_TOKEN'); // ❌ remove token
-      await auth().signOut(); // Firebase logout
-
-      dispatch(signOut()); // Redux reset
-
-      console.log('User logged out');
-    } catch (err) {
-      console.error('Logout error:', err);
+      const uid = auth().currentUser?.uid;
+      await cancelAllTaskReminders();
+      if (uid) await AsyncStorage.removeItem(`REMEMBERME_TASKS_${uid}`);
+      await AsyncStorage.removeItem('USER_TOKEN');
+      await auth().signOut();
+      dispatch(signOut());
+      dispatch(clearTaskList());
+    } catch (error) {
+      Alert.alert('Could not log out', String(error?.message || error));
     }
   };
 
-  useEffect(() => {
-    fetchUserProfile();
-  }, []);
+  const updateAvatar = async emoji => {
+    const uid = auth().currentUser?.uid;
+    if (!uid) return;
+    try {
+      await firestore().collection('users').doc(uid).set({avatarEmoji: emoji}, {merge: true});
+      setAvatarEmoji(emoji);
+      dispatch(UpdateProfileAvatar(true));
+    } catch (error) {
+      Alert.alert('Could not update avatar', String(error?.message || error));
+    }
+  };
+
   return (
-    <View
-      style={{
-        flex: 1,
-        backgroundColor: Colors.grey_white,
-      }}
-    >
-      <ScrollView
-        style={{
-          flex: 1,
-          backgroundColor: Colors.grey_white,
-        }}
-      >
-        <TouchableOpacity
+    <View style={styles.container}>
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <Animated.View entering={FadeInDown.duration(420)} style={styles.profileHero}>
+          <View style={styles.heroGlow} />
+          <Text style={styles.brandEyebrow}>REMEMBERME</Text>
+          <AnimatedPressable
           onPress={() => {
-            setAvatarModalVisible(true);
             dispatch(UpdateProfileAvatar(false));
+            setAvatarModalVisible(true);
           }}
-          style={{
-            height: normalize(85),
-            width: normalize(85),
-            alignSelf: 'center',
-            justifyContent: 'center',
-            alignItems: 'center',
-            marginTop: normalize(60),
-          }}
+          style={styles.profileButton}
         >
-          <Image
-            source={userAvatar ? { uri: userAvatar } : Icons.welcomeBack}
-            style={{
-              height: normalize(100),
-              width: normalize(100),
-              resizeMode: 'contain',
-              borderWidth: 2,
-              borderColor: Colors.moonstone_blue,
-
-              borderRadius: normalize(100),
-            }}
-          />
-          <View
-            style={{
-              height: normalize(30),
-              width: normalize(30),
-              backgroundColor: Colors.white,
-              borderRadius: normalize(100),
-              position: 'absolute',
-              top: normalize(65),
-              left: normalize(55),
-              shadowColor: Colors.black,
-              elevation: normalize(10),
-              justifyContent: 'center',
-              alignItems: 'center',
-            }}
-          >
-            <Image
-              source={Icons.edit}
-              style={{
-                height: normalize(15),
-                width: normalize(15),
-                resizeMode: 'contain',
-                tintColor: Colors.moonstone_blue,
-              }}
-            />
+          <View style={styles.avatarRing}>
+            <ProfileAvatar name={userName} avatarEmoji={avatarEmoji} size={64} />
           </View>
-        </TouchableOpacity>
-        <Text
-          style={{
-            fontFamily: Fonts.Mochiy_Regular,
-            textAlign: 'center',
-            fontSize: normalize(17),
-            marginTop: normalize(30),
-            color: Colors.black,
-          }}
-        >
-          {userName}
-        </Text>
-        <Text
-          style={{
-            fontFamily: Fonts.Poppins_Regular,
-            textAlign: 'center',
-            fontSize: normalize(10),
-            marginTop: normalize(5),
-            color: Colors.moonstone_blue,
-          }}
-        >
-          {auth().currentUser.email}
-        </Text>
-        <View
-          style={{
-            height: 0.7,
-            width: '85%',
-            alignSelf: 'center',
-            backgroundColor: Colors.moonstone_blue,
-            marginTop: normalize(10),
-          }}
-        ></View>
-        {state.routes.map((item, index) => {
-          const { options } = descriptors[item.key];
+          <Text style={styles.profileName}>{userName || 'Your profile'}</Text>
+          <Text style={styles.profileHint}>Tap to personalize your profile</Text>
+          </AnimatedPressable>
+        </Animated.View>
+
+        <Text style={styles.sectionLabel}>YOUR SPACE</Text>
+        {state.routes.map((route, index) => {
+          const options = descriptors[route.key]?.options || {};
           const label =
-            options.tabBarLabel !== undefined
-              ? options.tabBarLabel
-              : options.title !== undefined
-              ? options.title
-              : item.name;
-
-          const isFocused = state.index === index;
-          const onPress = () => {
-            const event = navigation.emit({
-              type: 'tabPress',
-              target: item.key,
-              canPreventDefault: true,
-            });
-
-            if (!isFocused && !event.defaultPrevented) {
-              navigation.navigate(item.name, item.params);
-            }
-          };
+            typeof options.drawerLabel === 'string'
+              ? options.drawerLabel
+              : options.title || route.name;
+          const focused = state.index === index;
+          const icon = index === 0 ? '⌂' : index === 1 ? '✦' : '✉';
           return (
-            <TouchableOpacity
-              key={index}
-              onPress={() => onPress()}
-              style={{
-                height: normalize(50),
-                width: '90%',
-                backgroundColor: isFocused
-                  ? Colors.sea_Green
-                  : Colors.grey_white,
-                marginTop: normalize(15),
-                flexDirection: 'row',
-                alignSelf: 'center',
-                borderRadius: normalize(11),
-                alignItems: 'center',
-              }}
+            <Animated.View key={route.key} entering={FadeInDown.delay(60 + index * 45).duration(300)}>
+            <AnimatedPressable
+              onPress={() => navigation.navigate(route.name)}
+              style={[styles.navRow, focused && styles.navRowActive]}
             >
-              <Image
-                source={
-                  index == 0
-                    ? Icons.home
-                    : index == 1
-                    ? Icons.TermsandConditions
-                    : Icons.contact
-                }
-                style={{
-                  resizeMode: 'contain',
-                  height: normalize(18),
-                  width: normalize(18),
-                  marginRight: normalize(10),
-                  marginLeft: normalize(10),
-                  tintColor: isFocused ? Colors.white : Colors.sea_Green,
-                }}
-              />
-              <Text
-                style={{
-                  color: isFocused ? Colors.white : Colors.sea_Green,
-                  fontSize: normalize(13),
-                  fontFamily: Fonts.Poppins_Regular,
-                }}
-              >
-                {label}
+              <Text style={[styles.navIcon, focused && styles.navIconActive]}>
+                {icon}
               </Text>
-            </TouchableOpacity>
+              <Text style={[styles.navText, focused && styles.navTextActive]}>{label}</Text>
+              {focused && <Text style={styles.navArrow}>›</Text>}
+            </AnimatedPressable>
+            </Animated.View>
           );
         })}
 
-        <View
-          style={{
-            height: 0.7,
-            width: '85%',
-            alignSelf: 'center',
-            backgroundColor: Colors.moonstone_blue,
-            marginTop: normalize(130),
-          }}
-        ></View>
-        <TouchableOpacity
-          style={{
-            height: normalize(40),
-            width: '90%',
-            backgroundColor: Colors.lavender,
-            marginTop: normalize(25),
-            flexDirection: 'row',
-            alignSelf: 'center',
-            borderRadius: normalize(11),
-            alignItems: 'center',
-          }}
-          onPress={handleTellAFriend}
-        >
-          <Image
-            source={Icons.share}
-            style={{
-              resizeMode: 'contain',
-              height: normalize(18),
-              width: normalize(18),
-              marginRight: normalize(5),
-              marginLeft: normalize(10),
-              tintColor: Colors.sea_Green,
-            }}
-          />
-          <Text
-            style={{
-              fontSize: normalize(13),
-              fontFamily: Fonts.Poppins_Regular,
-              color: Colors.sea_Green,
-              marginLeft: normalize(10),
-            }}
-          >
-            Tell a Friend
-          </Text>
-        </TouchableOpacity>
-        <TouchableOpacity
-          onPress={handleLogout}
-          style={{
-            height: normalize(40),
-            width: '90%',
-            backgroundColor: Colors.lavender,
-            // marginTop: normalize(15),
-            flexDirection: 'row',
-            alignSelf: 'center',
-            borderRadius: normalize(11),
-            alignItems: 'center',
-          }}
-        >
-          <Image
-            source={Icons.logout}
-            style={{
-              resizeMode: 'contain',
-              height: normalize(18),
-              width: normalize(18),
-              marginRight: normalize(5),
-              marginLeft: normalize(10),
-              tintColor: Colors.sea_Green,
-            }}
-          />
-          <Text
-            style={{
-              fontSize: normalize(13),
-              fontFamily: Fonts.Poppins_Regular,
-              color: Colors.sea_Green,
-              marginLeft: normalize(10),
-            }}
-          >
-            Log out
-          </Text>
-        </TouchableOpacity>
+        <Text style={[styles.sectionLabel, styles.toolsLabel]}>TOOLS & BACKUP</Text>
+        <DrawerAction icon="◷" label="Reminder settings" onPress={handleReminderSettings} />
+        <DrawerAction icon="↥" label="Export task backup" onPress={handleExport} />
+        <DrawerAction
+          icon="↧"
+          label="Restore task backup"
+          onPress={() => setBackupModalVisible(true)}
+        />
+        <DrawerAction icon="↗" label="Tell a friend" onPress={handleShare} />
+        <View style={styles.drawerFooter}>
+          <DrawerAction icon="↪" label="Log out" onPress={handleLogout} destructive />
+          <Text style={styles.versionLabel}>A little more room for what matters.</Text>
+        </View>
       </ScrollView>
+
       <AvatarPickerModal
         isVisible={avatarModalVisible}
+        currentAvatar={avatarEmoji}
         onClose={() => setAvatarModalVisible(false)}
-        onAvatarSelect={async uri => {
-          try {
-            setSelectedAvatar(uri); // update locally first
-            const uid = auth().currentUser?.uid;
-            if (!uid) throw new Error('User not logged in');
-
-            // update Firestore
-            await firestore()
-              .collection('users')
-              .doc(uid)
-              .update({ avatarUrl: uri });
-
-            console.log('✅ Avatar updated in Firestore:', uri);
-            fetchUserProfile();
-            dispatch(UpdateProfileAvatar(true));
-          } catch (err) {
-            console.error('❌ Error updating avatar:', err);
-          }
-        }}
+        onAvatarSelect={updateAvatar}
       />
+
+      <Modal
+        visible={backupModalVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setBackupModalVisible(false)}
+      >
+        <View style={styles.backupOverlay}>
+          <View style={styles.backupCard}>
+            <Text style={styles.backupTitle}>Restore tasks</Text>
+            <Text style={styles.smallText}>
+              Paste the JSON text from an exported RememberMe backup. Matching task IDs are updated.
+            </Text>
+            <TextInput
+              value={backupText}
+              onChangeText={setBackupText}
+              multiline
+              textAlignVertical="top"
+              placeholder="Paste backup JSON here"
+              placeholderTextColor="#7B8794"
+              style={styles.backupInput}
+            />
+            <AnimatedPressable style={styles.primaryButton} onPress={handleImport}>
+              <Text style={styles.primaryButtonText}>Restore backup</Text>
+            </AnimatedPressable>
+            <AnimatedPressable
+              style={styles.cancelButton}
+              onPress={() => setBackupModalVisible(false)}
+            >
+              <Text style={styles.smallText}>Cancel</Text>
+            </AnimatedPressable>
+          </View>
+        </View>
+      </Modal>
     </View>
   );
+};
+
+const DrawerAction = ({icon, label, onPress, destructive = false}) => (
+  <AnimatedPressable style={styles.navRow} onPress={onPress}>
+    <Text style={[styles.navIcon, destructive && styles.destructiveIcon]}>{icon}</Text>
+    <Text style={[styles.navText, destructive && styles.destructiveText]}>{label}</Text>
+    <Text style={styles.navArrow}>›</Text>
+  </AnimatedPressable>
+);
+
+const styles = {
+  container: {flex: 1, backgroundColor: Colors.canvas},
+  content: {paddingBottom: normalize(22)},
+  profileHero: {margin: normalize(12), marginTop: normalize(15), minHeight: normalize(202), backgroundColor: Colors.forest, borderRadius: normalize(23), overflow: 'hidden', paddingTop: normalize(17)},
+  heroGlow: {position: 'absolute', width: normalize(150), height: normalize(150), borderRadius: normalize(75), right: normalize(-50), top: normalize(-62), backgroundColor: 'rgba(255,255,255,0.06)'},
+  brandEyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.mint, fontSize: normalize(7), letterSpacing: 1.5, textAlign: 'center'},
+  profileButton: {alignItems: 'center', paddingTop: normalize(13), paddingBottom: normalize(16)},
+  avatarRing: {borderRadius: normalize(40), padding: normalize(3), backgroundColor: 'rgba(255,255,255,0.14)'},
+  profileName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.white, fontSize: normalize(12), marginTop: normalize(7)},
+  profileHint: {fontFamily: Fonts.Poppins_Regular, color: 'rgba(255,255,255,0.62)', fontSize: normalize(7), marginTop: normalize(2)},
+  smallText: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(8), marginTop: normalize(4)},
+  sectionLabel: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(7), letterSpacing: 1.2, marginLeft: normalize(22), marginTop: normalize(7), marginBottom: normalize(4)},
+  toolsLabel: {marginTop: normalize(19)},
+  navRow: {minHeight: normalize(42), width: '90%', alignSelf: 'center', flexDirection: 'row', alignItems: 'center', borderRadius: normalize(13), paddingHorizontal: normalize(12), marginTop: normalize(3)},
+  navRowActive: {backgroundColor: Colors.forest},
+  navIcon: {width: normalize(27), fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(15)},
+  navIconActive: {color: Colors.mint},
+  navText: {flex: 1, fontFamily: Fonts.Poppins_Medium, color: Colors.ink, fontSize: normalize(9)},
+  navTextActive: {color: Colors.white},
+  navArrow: {fontFamily: Fonts.Poppins_Regular, color: '#A0AAA4', fontSize: normalize(15)},
+  destructiveIcon: {color: Colors.rose},
+  destructiveText: {color: Colors.rose},
+  drawerFooter: {marginTop: normalize(13), paddingTop: normalize(9), borderTopWidth: 1, borderTopColor: Colors.border},
+  versionLabel: {fontFamily: Fonts.Poppins_Regular, color: '#A1AAA4', fontSize: normalize(7), textAlign: 'center', marginTop: normalize(13)},
+  backupOverlay: {flex: 1, justifyContent: 'center', backgroundColor: 'rgba(17,36,31,0.5)', padding: normalize(18)},
+  backupCard: {backgroundColor: Colors.canvas, borderRadius: normalize(20), padding: normalize(17)},
+  backupTitle: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(15)},
+  backupInput: {height: normalize(220), backgroundColor: Colors.surface, borderColor: Colors.border, borderWidth: 1, borderRadius: normalize(12), padding: normalize(10), marginTop: normalize(12), color: Colors.ink, fontFamily: Fonts.Poppins_Regular, fontSize: normalize(9)},
+  primaryButton: {backgroundColor: Colors.forest, padding: normalize(11), borderRadius: normalize(11), alignItems: 'center', marginTop: normalize(12)},
+  primaryButtonText: {color: Colors.white, fontFamily: Fonts.Poppins_Medium, fontSize: normalize(9)},
+  cancelButton: {alignItems: 'center', padding: normalize(9)},
 };
 
 export default CustomDrawer;

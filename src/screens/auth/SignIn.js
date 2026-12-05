@@ -1,415 +1,125 @@
-// import {
-//   View,
-//   Text,
-//   StatusBar,
-//   Image,
-//   TouchableOpacity,
-//   ScrollView,
-// } from 'react-native';
-// import React, { useRef, useState } from 'react';
-// import { Colors, Fonts, Icons } from '../../themes/Themes';
-// import normalize from '../../utils/normalize';
-// import TextInput1 from '../../components/TextInput1';
-// import showMessage from '../../utils/showMessage';
-// import auth from '@react-native-firebase/auth';
-// import { signInSuccess } from '../../redux/reducer/AuthReducer';
-// import { useDispatch } from 'react-redux';
-// import AsyncStorage from '@react-native-async-storage/async-storage';
-
-// const SignIn = props => {
-//   const [email, setEmail] = useState('');
-//   const [pass, setPass] = useState('');
-//   const passRef = useRef();
-//   const dispatch = useDispatch();
-
-//   function validation() {
-//     if (email == '') {
-//       showMessage('Please enter email');
-//     } else if (pass == '') {
-//       showMessage('Please enter password');
-//     } else {
-//       // auth()
-//       //   .signInWithEmailAndPassword(email, pass)
-//       //   .then(() => {
-//       //     showMessage('Login Successfull!');
-//       //     let token = auth().currentUser.uid;
-//       //     dispatch(signInSuccess(token));
-
-//       //     console.log(token);
-//       //   })
-
-//       auth()
-//         .signInWithEmailAndPassword(email, pass)
-//         .then(async () => {
-//           showMessage('Login Successfull!');
-
-//           let token = auth().currentUser.uid;
-
-//           // ✅ Save token in AsyncStorage
-//           await AsyncStorage.setItem('USER_TOKEN', token);
-
-//           dispatch(signInSuccess(token));
-
-//           console.log('Stored Token:', token);
-//         })
-
-//         .catch(error => {
-//           if (error.code === 'auth/email-already-in-use') {
-//             console.log('That email address is already in use!');
-//           }
-
-//           if (error.code === 'auth/invalid-email') {
-//             console.log('That email address is invalid!');
-//           }
-
-//           console.error(error);
-//         });
-//     }
-//   }
-
-//   return (
-//     <View
-//       style={{
-//         flex: 1,
-//       }}
-//     >
-//       <ScrollView
-//         style={{
-//           flex: 1,
-//           backgroundColor: Colors.grey_white,
-//         }}
-//       >
-//         <StatusBar
-//           translucent={true}
-//           backgroundColor="transparent"
-//           barStyle={'dark-content'}
-//           showHideTransition={'slide'}
-//         />
-//         <Image
-//           source={Icons.splashCorner}
-//           style={{
-//             height: normalize(150),
-//             width: normalize(150),
-//             resizeMode: 'contain',
-//           }}
-//         />
-//         <Text
-//           style={{
-//             fontSize: normalize(13),
-//             color: Colors.black,
-//             fontFamily: Fonts.Mochiy_Regular,
-//             textAlign: 'center',
-//             marginTop: normalize(20),
-//           }}
-//         >
-//           Welcome back!
-//         </Text>
-//         <Image
-//           source={Icons.welcomeBack}
-//           style={{
-//             height: normalize(150),
-//             width: normalize(150),
-//             resizeMode: 'contain',
-//             alignSelf: 'center',
-//             marginVertical: normalize(20),
-//           }}
-//         />
-
-//         <TextInput1
-//           placeholder={'Enter your email'}
-//           value={email}
-//           onChangeText={e => {
-//             setEmail(e);
-//           }}
-//           onSubmitEditing={() => {
-//             passRef.current.focus();
-//           }}
-//         />
-//         <TextInput1
-//           secureTextEntry={true}
-//           placeholder={'Enter password'}
-//           value={pass}
-//           refer={passRef}
-//           onChangeText={e => {
-//             setPass(e);
-//           }}
-//         />
-
-//         <TouchableOpacity
-//           style={{
-//             alignSelf: 'center',
-//             marginVertical: normalize(30),
-//           }}
-//         >
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Mochiy_Regular,
-//               fontSize: normalize(10),
-//               color: Colors.sea_Green,
-//               marginLeft: normalize(4),
-//             }}
-//           >
-//             Forget Password ?
-//           </Text>
-//         </TouchableOpacity>
-
-//         <TouchableOpacity
-//           onPress={() => {
-//             validation();
-//           }}
-//           style={{
-//             height: normalize(43),
-//             width: '80%',
-//             backgroundColor: Colors.sea_Green,
-//             alignSelf: 'center',
-//             marginTop: normalize(10),
-//             borderRadius: normalize(9),
-//             justifyContent: 'center',
-//             alignItems: 'center',
-//           }}
-//         >
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Poppins_SemiBold,
-//               fontSize: normalize(12),
-//               color: Colors.white,
-//             }}
-//           >
-//             Login
-//           </Text>
-//         </TouchableOpacity>
-//         <View
-//           style={{
-//             flexDirection: 'row',
-//             height: normalize(30),
-//             width: '70%',
-
-//             alignSelf: 'center',
-//             marginTop: normalize(17),
-//             alignItems: 'center',
-//             justifyContent: 'center',
-//           }}
-//         >
-//           <Text
-//             style={{
-//               fontFamily: Fonts.Mochiy_Regular,
-//               fontSize: normalize(10),
-//             }}
-//           >
-//             Dont have an account ?
-//           </Text>
-//           <TouchableOpacity
-//             onPress={() => {
-//               props.navigation.navigate('SignUp');
-//             }}
-//           >
-//             <Text
-//               style={{
-//                 fontFamily: Fonts.Mochiy_Regular,
-//                 fontSize: normalize(10),
-//                 color: Colors.sea_Green,
-//                 marginLeft: normalize(4),
-//               }}
-//             >
-//               Sign Up
-//             </Text>
-//           </TouchableOpacity>
-//         </View>
-//       </ScrollView>
-//     </View>
-//   );
-// };
-
-// export default SignIn;
-
-import {
-  View,
-  Text,
-  StatusBar,
-  Image,
-  TouchableOpacity,
-  ScrollView,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-} from 'react-native';
-import React, { useRef, useState } from 'react';
-import { Colors, Fonts, Icons } from '../../themes/Themes';
+import React, {useRef, useState} from 'react';
+import {KeyboardAvoidingView, Platform, ScrollView, StatusBar, Text, View} from 'react-native';
+import Animated, {FadeInDown, FadeInUp} from 'react-native-reanimated';
+import auth from '@react-native-firebase/auth';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import {useDispatch} from 'react-redux';
+import {Colors, Fonts} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import TextInput1 from '../../components/TextInput1';
+import AnimatedPressable from '../../components/AnimatedPressable';
 import showMessage from '../../utils/showMessage';
-import auth from '@react-native-firebase/auth';
-import { signInSuccess } from '../../redux/reducer/AuthReducer';
-import { useDispatch } from 'react-redux';
-import AsyncStorage from '@react-native-async-storage/async-storage';
+import {signInSuccess} from '../../redux/reducer/AuthReducer';
 
-const SignIn = props => {
+const SignIn = ({navigation}) => {
   const [email, setEmail] = useState('');
   const [pass, setPass] = useState('');
+  const [loading, setLoading] = useState(false);
   const passRef = useRef();
   const dispatch = useDispatch();
 
-  function validation() {
-    if (email == '') {
-      showMessage('Please enter email');
-    } else if (pass == '') {
-      showMessage('Please enter password');
-    } else {
-      auth()
-        .signInWithEmailAndPassword(email, pass)
-        .then(async () => {
-          showMessage('Login Successful!');
-
-          let token = auth().currentUser.uid;
-          await AsyncStorage.setItem('USER_TOKEN', token);
-
-          dispatch(signInSuccess(token));
-        })
-        .catch(error => {
-          console.error(error);
-          showMessage('Invalid credentials');
-        });
+  const validation = async () => {
+    if (!email.trim()) return showMessage('Please enter your email.');
+    if (!pass) return showMessage('Please enter your password.');
+    setLoading(true);
+    try {
+      await auth().signInWithEmailAndPassword(email.trim(), pass);
+      const token = auth().currentUser?.uid;
+      if (!token) throw new Error('Could not verify your account. Please try again.');
+      await AsyncStorage.setItem('USER_TOKEN', token);
+      dispatch(signInSuccess(token));
+    } catch (error) {
+      showMessage(error?.code === 'auth/too-many-requests'
+        ? 'Too many attempts. Please wait a moment and try again.'
+        : 'We could not sign you in. Check your email and password.');
+    } finally {
+      setLoading(false);
     }
-  }
+  };
+
+  const handlePasswordReset = async () => {
+    if (!email.trim()) return showMessage('Enter your email first and we will send a reset link.');
+    try {
+      await auth().sendPasswordResetEmail(email.trim());
+      showMessage('Password reset link sent. Check your inbox.');
+    } catch (_error) {
+      showMessage('Could not send a reset link. Check the email and try again.');
+    }
+  };
 
   return (
-    <KeyboardAvoidingView
-      style={styles.flex}
-      behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-    >
-      <ScrollView
-        contentContainerStyle={styles.container}
-        showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-      >
-        <StatusBar
-          translucent
-          backgroundColor="transparent"
-          barStyle="dark-content"
-        />
+    <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
+      <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
+        <Animated.View entering={FadeInDown.duration(400)} style={styles.brandRow}>
+          <View style={styles.brandMark}><Text style={styles.brandCheck}>✓</Text></View>
+          <Text style={styles.brandName}>RememberMe</Text>
+        </Animated.View>
 
-        {/* Top Decoration */}
-        <Image source={Icons.splashCorner} style={styles.cornerImage} />
+        <Animated.View entering={FadeInUp.delay(80).duration(430)} style={styles.intro}>
+          <View style={styles.welcomeArt}>
+            <Text style={styles.welcomeGlyph}>✦</Text>
+            <View style={styles.artDotOne} />
+            <View style={styles.artDotTwo} />
+          </View>
+          <Text style={styles.eyebrow}>GOOD TO HAVE YOU BACK</Text>
+          <Text style={styles.title}>Pick up where you left off.</Text>
+          <Text style={styles.subtitle}>Your day is waiting, one thoughtful step at a time.</Text>
+        </Animated.View>
 
-        {/* Title */}
-        <Text style={styles.title}>Welcome back!</Text>
+        <Animated.View entering={FadeInDown.delay(160).springify().damping(18)} style={styles.formCard}>
+          <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
+          <TextInput1 placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => passRef.current?.focus()} />
+          <Text style={[styles.fieldLabel, styles.passwordLabel]}>PASSWORD</Text>
+          <TextInput1 secureTextEntry placeholder="Your password" value={pass} refer={passRef} onChangeText={setPass} returnKeyType="done" onSubmitEditing={validation} />
+          <AnimatedPressable onPress={handlePasswordReset} style={styles.forgotButton}>
+            <Text style={styles.forgotText}>Forgot password?</Text>
+          </AnimatedPressable>
+        </Animated.View>
 
-        {/* Illustration */}
-        <Image source={Icons.welcomeBack} style={styles.centerImage} />
+        <AnimatedPressable onPress={validation} disabled={loading} style={[styles.button, loading && styles.buttonLoading]}>
+          <Text style={styles.buttonText}>{loading ? 'Signing in…' : 'Sign in'}</Text>
+          {!loading && <Text style={styles.buttonArrow}>→</Text>}
+        </AnimatedPressable>
 
-        {/* Inputs */}
-        <View style={styles.inputContainer}>
-          <TextInput1
-            placeholder="Enter your email"
-            value={email}
-            onChangeText={setEmail}
-            onSubmitEditing={() => passRef.current.focus()}
-          />
-
-          <TextInput1
-            secureTextEntry
-            placeholder="Enter password"
-            value={pass}
-            refer={passRef}
-            onChangeText={setPass}
-          />
-        </View>
-
-        {/* Forgot Password */}
-        <TouchableOpacity style={styles.forgot}>
-          <Text style={styles.forgotText}>Forgot Password?</Text>
-        </TouchableOpacity>
-
-        {/* Login Button */}
-        <TouchableOpacity style={styles.button} onPress={validation}>
-          <Text style={styles.buttonText}>Login</Text>
-        </TouchableOpacity>
-
-        {/* Footer */}
-        <View style={styles.footer}>
-          <Text style={styles.footerText}>Don't have an account?</Text>
-          <TouchableOpacity onPress={() => props.navigation.navigate('SignUp')}>
-            <Text style={styles.signup}> Sign Up</Text>
-          </TouchableOpacity>
-        </View>
+        <Animated.View entering={FadeInUp.delay(240).duration(360)} style={styles.footer}>
+          <Text style={styles.footerText}>New to RememberMe?</Text>
+          <AnimatedPressable onPress={() => navigation.navigate('SignUp')}>
+            <Text style={styles.signup}>Create an account</Text>
+          </AnimatedPressable>
+        </Animated.View>
       </ScrollView>
     </KeyboardAvoidingView>
   );
 };
 
-export default SignIn;
+const styles = {
+  screen: {flex: 1, backgroundColor: Colors.canvas},
+  content: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: normalize(24), paddingVertical: normalize(38)},
+  brandRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
+  brandMark: {width: normalize(25), height: normalize(25), borderRadius: normalize(9), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, marginRight: normalize(7)},
+  brandCheck: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.mint, fontSize: normalize(14), lineHeight: normalize(18)},
+  brandName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(11)},
+  intro: {alignItems: 'center', marginTop: normalize(25), marginBottom: normalize(16)},
+  welcomeArt: {width: normalize(73), height: normalize(73), borderRadius: normalize(25), backgroundColor: Colors.mintSoft, alignItems: 'center', justifyContent: 'center', marginBottom: normalize(12), overflow: 'hidden'},
+  welcomeGlyph: {fontSize: normalize(35), color: Colors.forestLight},
+  artDotOne: {position: 'absolute', width: normalize(10), height: normalize(10), borderRadius: normalize(5), backgroundColor: Colors.gold, top: normalize(11), right: normalize(12)},
+  artDotTwo: {position: 'absolute', width: normalize(6), height: normalize(6), borderRadius: normalize(3), backgroundColor: '#A2CBB7', left: normalize(12), bottom: normalize(12)},
+  eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(7), letterSpacing: 1.15},
+  title: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(17), textAlign: 'center', marginTop: normalize(5)},
+  subtitle: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(9), textAlign: 'center', marginTop: normalize(3)},
+  formCard: {padding: normalize(16), backgroundColor: Colors.surface, borderRadius: normalize(20), borderWidth: 1, borderColor: Colors.border},
+  fieldLabel: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(7), letterSpacing: 1, marginLeft: '7%', marginBottom: normalize(1)},
+  passwordLabel: {marginTop: normalize(11)},
+  forgotButton: {alignSelf: 'flex-end', paddingHorizontal: normalize(7), paddingVertical: normalize(7), marginTop: normalize(3)},
+  forgotText: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(8)},
+  button: {height: normalize(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, borderRadius: normalize(14), marginTop: normalize(14), shadowColor: Colors.forest, shadowOpacity: 0.17, shadowRadius: 12, shadowOffset: {width: 0, height: 5}, elevation: 3},
+  buttonLoading: {opacity: 0.65},
+  buttonText: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(10)},
+  buttonArrow: {fontFamily: Fonts.Poppins_Regular, color: Colors.mint, fontSize: normalize(16), marginLeft: normalize(8), marginTop: normalize(-2)},
+  footer: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginTop: normalize(19)},
+  footerText: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(8), marginRight: normalize(5)},
+  signup: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(8)},
+};
 
-const styles = StyleSheet.create({
-  flex: {
-    flex: 1,
-    backgroundColor: Colors.grey_white,
-  },
-  container: {
-    flexGrow: 1,
-    paddingBottom: normalize(30),
-  },
-  cornerImage: {
-    height: normalize(140),
-    width: normalize(140),
-    resizeMode: 'contain',
-  },
-  title: {
-    fontSize: normalize(16),
-    fontFamily: Fonts.Mochiy_Regular,
-    color: Colors.black,
-    textAlign: 'center',
-    marginTop: normalize(10),
-  },
-  centerImage: {
-    height: normalize(140),
-    width: normalize(140),
-    resizeMode: 'contain',
-    alignSelf: 'center',
-    marginVertical: normalize(20),
-  },
-  inputContainer: {
-    width: '85%',
-    alignSelf: 'center',
-    gap: normalize(12),
-  },
-  forgot: {
-    alignSelf: 'flex-end',
-    marginRight: '10%',
-    marginTop: normalize(10),
-  },
-  forgotText: {
-    fontFamily: Fonts.Mochiy_Regular,
-    fontSize: normalize(10),
-    color: Colors.sea_Green,
-  },
-  button: {
-    height: normalize(45),
-    width: '85%',
-    backgroundColor: Colors.sea_Green,
-    alignSelf: 'center',
-    marginTop: normalize(20),
-    borderRadius: normalize(10),
-    justifyContent: 'center',
-    alignItems: 'center',
-    elevation: 3,
-  },
-  buttonText: {
-    fontFamily: Fonts.Poppins_SemiBold,
-    fontSize: normalize(12),
-    color: Colors.white,
-  },
-  footer: {
-    flexDirection: 'row',
-    alignSelf: 'center',
-    marginTop: normalize(20),
-  },
-  footerText: {
-    fontFamily: Fonts.Mochiy_Regular,
-    fontSize: normalize(10),
-  },
-  signup: {
-    fontFamily: Fonts.Mochiy_Regular,
-    fontSize: normalize(10),
-    color: Colors.sea_Green,
-  },
-});
+export default SignIn;

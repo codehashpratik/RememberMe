@@ -169,7 +169,7 @@ const TextInput1 = props => {
           borderColor: props.error
             ? '#EF4444' // 🔴 error
             : isFocus
-            ? Colors.sea_Green // 🟢 focus
+            ? Colors.forestLight
             : '#E5E7EB', // ⚪ default
         }}
       >
@@ -190,7 +190,7 @@ const TextInput1 = props => {
           style={{
             flex: 1,
             fontSize: normalize(12),
-            color: Colors.black,
+            color: Colors.ink,
             fontFamily: Fonts.Poppins_Regular,
           }}
         />

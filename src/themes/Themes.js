@@ -7,6 +7,18 @@ const Colors = {
   moonstone_blue: '#68AFD3',
   sea_Green: '#50C2C9',
   grey_white: '#F0F4F3',
+  canvas: '#F5F4EF',
+  surface: '#FFFFFF',
+  ink: '#182724',
+  muted: '#7D8984',
+  forest: '#143E37',
+  forestLight: '#1E5A4E',
+  mint: '#C9F0DF',
+  mintSoft: '#E6F5EE',
+  border: '#E8ECE6',
+  gold: '#EAC17B',
+  rose: '#C86D5C',
+  lavender: '#EEEAF7',
 };
 
 const Icons = {

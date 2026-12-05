@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { createDrawerNavigator } from '@react-navigation/drawer';
@@ -52,21 +52,22 @@ function DrawerSection() {
 function MainSection() {
   const [isProfileComplete, setIsProfileComplete] = useState(null);
 
-  const checkProfile = async () => {
+  const checkProfile = useCallback(async () => {
     const uid = auth().currentUser?.uid;
     if (!uid) return;
     try {
       const doc = await firestore().collection('users').doc(uid).get();
-      setIsProfileComplete(doc.exists);
+      const fullName = doc.data()?.fullName;
+      setIsProfileComplete(typeof fullName === 'string' && fullName.trim().length > 0);
     } catch (err) {
       console.error('Error checking user profile:', err);
       setIsProfileComplete(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     checkProfile();
-  }, []);
+  }, [checkProfile]);
 
   if (isProfileComplete === null) {
     return (
@@ -75,10 +76,10 @@ function MainSection() {
           flex: 1,
           justifyContent: 'center',
           alignItems: 'center',
-          backgroundColor: Colors.white,
+          backgroundColor: Colors.canvas,
         }}
       >
-        <ActivityIndicator size="large" color={Colors.sea_Green} />
+        <ActivityIndicator size="large" color={Colors.forest} />
       </View>
     );
   }
@@ -120,12 +121,12 @@ const NavigationHandler = () => {
     };
 
     loadToken();
-  }, []);
+  }, [dispatch]);
 
   if (isLoading) {
     return (
       <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
-        <ActivityIndicator size="large" color={Colors.sea_Green} />
+        <ActivityIndicator size="large" color={Colors.forest} />
       </View>
     );
   }
