@@ -1,3 +1,4 @@
+import DidYouKnow from '../../components/DidYouKnow';
 import DailyTools from '../../components/DailyTools';
 import {enter, leave, reposition} from '../../components/motion';
 import BrandWordmark from '../../components/BrandWordmark';
@@ -503,6 +504,8 @@ const Home = props => {
         </View>
         <AnalogClock size={120} />
       </Animated.View>
+
+      <DidYouKnow active={isFocused && !isVisible} />
 
       <DailyTools tasks={tasklist} onTemplate={task => {setSelectedTask(task); setIsVisible(true);}} onReschedule={task => {setSelectedTask(task); setIsVisible(true);}} />
 
