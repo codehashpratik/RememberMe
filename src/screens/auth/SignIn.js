@@ -1,6 +1,8 @@
+import GuestButton from '../../components/GuestButton';
+import Motion, {FadeInDown, FadeInUp} from 'react-native-reanimated';
+import BrandWordmark from '../../components/BrandWordmark';
 import React, {useRef, useState} from 'react';
 import {KeyboardAvoidingView, Platform, ScrollView, StatusBar, Text, View} from 'react-native';
-import Animated, {FadeInDown, FadeInUp} from 'react-native-reanimated';
 import auth from '@react-native-firebase/auth';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import {useDispatch} from 'react-redux';
@@ -10,6 +12,11 @@ import TextInput1 from '../../components/TextInput1';
 import AnimatedPressable from '../../components/AnimatedPressable';
 import showMessage from '../../utils/showMessage';
 import {signInSuccess} from '../../redux/reducer/AuthReducer';
+
+const brandEntrance = FadeInDown.duration(400);
+const introEntrance = FadeInUp.delay(80).duration(430);
+const formEntrance = FadeInDown.delay(160).springify().damping(18);
+const footerEntrance = FadeInUp.delay(240).duration(360);
 
 const SignIn = ({navigation}) => {
   const [email, setEmail] = useState('');
@@ -51,12 +58,11 @@ const SignIn = ({navigation}) => {
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <StatusBar translucent backgroundColor="transparent" barStyle="dark-content" />
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
-        <Animated.View entering={FadeInDown.duration(400)} style={styles.brandRow}>
-          <View style={styles.brandMark}><Text style={styles.brandCheck}>✓</Text></View>
-          <Text style={styles.brandName}>RememberMe</Text>
-        </Animated.View>
+        <Motion.View entering={brandEntrance} style={styles.brandRow}>
+          <BrandWordmark />
+        </Motion.View>
 
-        <Animated.View entering={FadeInUp.delay(80).duration(430)} style={styles.intro}>
+        <Motion.View entering={introEntrance} style={styles.intro}>
           <View style={styles.welcomeArt}>
             <Text style={styles.welcomeGlyph}>✦</Text>
             <View style={styles.artDotOne} />
@@ -65,9 +71,9 @@ const SignIn = ({navigation}) => {
           <Text style={styles.eyebrow}>GOOD TO HAVE YOU BACK</Text>
           <Text style={styles.title}>Pick up where you left off.</Text>
           <Text style={styles.subtitle}>Your day is waiting, one thoughtful step at a time.</Text>
-        </Animated.View>
+        </Motion.View>
 
-        <Animated.View entering={FadeInDown.delay(160).springify().damping(18)} style={styles.formCard}>
+        <Motion.View entering={formEntrance} style={styles.formCard}>
           <Text style={styles.fieldLabel}>EMAIL ADDRESS</Text>
           <TextInput1 placeholder="you@example.com" value={email} onChangeText={setEmail} keyboardType="email-address" returnKeyType="next" onSubmitEditing={() => passRef.current?.focus()} />
           <Text style={[styles.fieldLabel, styles.passwordLabel]}>PASSWORD</Text>
@@ -75,19 +81,20 @@ const SignIn = ({navigation}) => {
           <AnimatedPressable onPress={handlePasswordReset} style={styles.forgotButton}>
             <Text style={styles.forgotText}>Forgot password?</Text>
           </AnimatedPressable>
-        </Animated.View>
+        </Motion.View>
 
         <AnimatedPressable onPress={validation} disabled={loading} style={[styles.button, loading && styles.buttonLoading]}>
           <Text style={styles.buttonText}>{loading ? 'Signing in…' : 'Sign in'}</Text>
           {!loading && <Text style={styles.buttonArrow}>→</Text>}
         </AnimatedPressable>
 
-        <Animated.View entering={FadeInUp.delay(240).duration(360)} style={styles.footer}>
+        <Motion.View entering={footerEntrance} style={styles.footer}>
           <Text style={styles.footerText}>New to RememberMe?</Text>
           <AnimatedPressable onPress={() => navigation.navigate('SignUp')}>
             <Text style={styles.signup}>Create an account</Text>
           </AnimatedPressable>
-        </Animated.View>
+        </Motion.View>
+        <GuestButton />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -97,9 +104,6 @@ const styles = {
   screen: {flex: 1, backgroundColor: Colors.canvas},
   content: {flexGrow: 1, justifyContent: 'center', paddingHorizontal: normalize(24), paddingVertical: normalize(38)},
   brandRow: {flexDirection: 'row', alignItems: 'center', justifyContent: 'center'},
-  brandMark: {width: normalize(25), height: normalize(25), borderRadius: normalize(9), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, marginRight: normalize(7)},
-  brandCheck: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.mint, fontSize: normalize(14), lineHeight: normalize(18)},
-  brandName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(11)},
   intro: {alignItems: 'center', marginTop: normalize(25), marginBottom: normalize(16)},
   welcomeArt: {width: normalize(73), height: normalize(73), borderRadius: normalize(25), backgroundColor: Colors.mintSoft, alignItems: 'center', justifyContent: 'center', marginBottom: normalize(12), overflow: 'hidden'},
   welcomeGlyph: {fontSize: normalize(35), color: Colors.forestLight},

@@ -1,9 +1,26 @@
-import {View, Text} from 'react-native';
-import React from 'react';
-import Toast from 'react-native-simple-toast';
+const listeners = new Set();
+const messages = [];
+let sequence = 0;
 
-const showMessage = message => {
-  Toast.show(message, Toast.LONG, Toast.TOP);
-};
+function notify() {
+  listeners.forEach(listener => listener());
+}
 
-export default showMessage;
+export function subscribeToMessages(listener) {
+  listeners.add(listener);
+  return () => listeners.delete(listener);
+}
+
+export const currentMessage = () => messages[0] || null;
+
+export function dismissMessage(id) {
+  if (currentMessage()?.id !== id) return;
+  messages.shift();
+  notify();
+}
+
+export default function showMessage(text) {
+  if (!text) return;
+  messages.push({id: ++sequence, text});
+  notify();
+}

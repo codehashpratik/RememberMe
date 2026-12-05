@@ -1,16 +1,10 @@
+import {initialsFor, initialsKey} from './AvatarOptions';
 import React from 'react';
 import {Text, View} from 'react-native';
 import {Colors, Fonts} from '../themes/Themes';
 
 const ProfileAvatar = ({name = '', avatarEmoji = '', size = 60}) => {
-  const initials = name
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
-    .join('');
-
+  const monogram = !avatarEmoji || avatarEmoji === initialsKey;
   return (
     <View
       style={{
@@ -18,7 +12,7 @@ const ProfileAvatar = ({name = '', avatarEmoji = '', size = 60}) => {
         height: size,
         alignSelf: 'center',
         borderRadius: size / 2,
-        backgroundColor: Colors.mintSoft,
+        backgroundColor: monogram ? Colors.forest : Colors.mintSoft,
         borderWidth: 2,
         borderColor: 'rgba(255,255,255,0.88)',
         justifyContent: 'center',
@@ -27,12 +21,12 @@ const ProfileAvatar = ({name = '', avatarEmoji = '', size = 60}) => {
     >
       <Text
         style={{
-          fontSize: avatarEmoji ? size * 0.48 : size * 0.32,
+          fontSize: monogram ? size * 0.32 : size * 0.48,
           fontFamily: Fonts.Poppins_SemiBold,
-          color: Colors.forest,
+          color: monogram ? Colors.mint : Colors.forest,
         }}
       >
-        {avatarEmoji || initials || '🙂'}
+        {monogram ? initialsFor(name) : avatarEmoji}
       </Text>
     </View>
   );

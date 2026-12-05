@@ -1,6 +1,8 @@
+import GuestButton from '../../components/GuestButton';
+import BrandWordmark from '../../components/BrandWordmark';
 import React from 'react';
 import {Image, StatusBar, Text, View} from 'react-native';
-import Animated, {FadeInDown, FadeInUp, ZoomIn} from 'react-native-reanimated';
+import Animated, {FadeInDown, FadeInUp, FadeIn} from 'react-native-reanimated';
 import {Colors, Fonts, Icons} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import AnimatedPressable from '../../components/AnimatedPressable';
@@ -11,10 +13,9 @@ const Splash = ({navigation}) => (
     <View style={styles.topOrb} />
     <View style={styles.bottomOrb} />
     <Animated.View entering={FadeInDown.duration(430)} style={styles.brandRow}>
-      <View style={styles.brandMark}><Text style={styles.brandCheck}>✓</Text></View>
-      <Text style={styles.brandName}>RememberMe</Text>
+      <BrandWordmark />
     </Animated.View>
-    <Animated.View entering={ZoomIn.delay(120).springify().damping(16)} style={styles.artworkWrap}>
+    <Animated.View entering={FadeIn.delay(120).duration(300)} style={styles.artworkWrap}>
       <Image source={Icons.splashBack} style={styles.artwork} />
       <View style={styles.artworkHalo} />
       <View style={styles.artworkPill}><Text style={styles.pillGlyph}>✦</Text><Text style={styles.pillText}>ONE THING AT A TIME</Text></View>
@@ -29,7 +30,7 @@ const Splash = ({navigation}) => (
         <Text style={styles.buttonText}>Get started</Text>
         <Text style={styles.buttonArrow}>→</Text>
       </AnimatedPressable>
-      <Text style={styles.freeNote}>Thoughtful planning, always free.</Text>
+      <GuestButton />
     </Animated.View>
   </View>
 );
@@ -39,9 +40,6 @@ const styles = {
   topOrb: {position: 'absolute', width: normalize(230), height: normalize(230), borderRadius: normalize(115), backgroundColor: '#EAEFE4', top: normalize(-130), right: normalize(-95)},
   bottomOrb: {position: 'absolute', width: normalize(210), height: normalize(210), borderRadius: normalize(105), backgroundColor: '#EBF2EA', bottom: normalize(-124), left: normalize(-118)},
   brandRow: {flexDirection: 'row', alignItems: 'center', alignSelf: 'center'},
-  brandMark: {width: normalize(25), height: normalize(25), borderRadius: normalize(9), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forest, marginRight: normalize(7)},
-  brandCheck: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.mint, fontSize: normalize(14), lineHeight: normalize(18)},
-  brandName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(11), letterSpacing: 0.1},
   artworkWrap: {flex: 1, minHeight: normalize(235), maxHeight: normalize(375), alignItems: 'center', justifyContent: 'center', marginTop: normalize(16)},
   artworkHalo: {position: 'absolute', width: '78%', aspectRatio: 1, borderRadius: 999, backgroundColor: '#E7F1E6'},
   artwork: {width: '92%', height: '92%', resizeMode: 'contain', zIndex: 1},

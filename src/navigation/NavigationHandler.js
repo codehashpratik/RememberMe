@@ -55,6 +55,10 @@ function MainSection() {
   const checkProfile = useCallback(async () => {
     const uid = auth().currentUser?.uid;
     if (!uid) return;
+    if (auth().currentUser.isAnonymous) {
+      setIsProfileComplete(true);
+      return;
+    }
     try {
       const doc = await firestore().collection('users').doc(uid).get();
       const fullName = doc.data()?.fullName;
@@ -100,7 +104,7 @@ function MainSection() {
 }
 
 // 🔹 4️⃣ Final Navigation handler
-const NavigationHandler = () => {
+const NavigationHandler = ({onReady}) => {
   const AuthReducer = useSelector(state => state.AuthReducer);
   const [isLoading, setIsLoading] = useState(true);
   const dispatch = useDispatch();
@@ -132,7 +136,7 @@ const NavigationHandler = () => {
   }
 
   return (
-    <NavigationContainer>
+    <NavigationContainer onReady={onReady}>
       {AuthReducer.isToken == null ? <AuthSection /> : <MainSection />}
     </NavigationContainer>
   );

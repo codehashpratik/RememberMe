@@ -1,9 +1,14 @@
+import DailyTools from '../../components/DailyTools';
+import {enter, leave, reposition} from '../../components/motion';
+import BrandWordmark from '../../components/BrandWordmark';
+import AnalogClock from '../../components/AnalogClock';
 import React, {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {
   ActivityIndicator,
   Alert,
   AppState,
   FlatList,
+  Platform,
   RefreshControl,
   StatusBar,
   Text,
@@ -13,12 +18,7 @@ import {
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Animated, {
   FadeInDown,
-  FadeOutUp,
-  Layout,
   ZoomIn,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
 } from 'react-native-reanimated';
 import {useIsFocused} from '@react-navigation/native';
 import {useDispatch, useSelector} from 'react-redux';
@@ -83,18 +83,14 @@ const Home = props => {
   const tasklist = useSelector(selectTaskList);
   const avatarUpdated = useSelector(SelectAvatar);
   const firstName = userName.trim().split(/\s+/)[0] || 'there';
-  const todayTasks = useMemo(
-    () => tasklist.filter(task => isSameLocalDay(task.dateTime, new Date())),
-    [tasklist],
-  );
-  const completedToday = todayTasks.filter(task => task.status === 'completed').length;
-  const todayProgress = todayTasks.length ? completedToday / todayTasks.length : 0;
-  const dateLabel = new Date().toLocaleDateString(undefined, {
-    weekday: 'long',
-    month: 'long',
-    day: 'numeric',
-  });
-
+  const today = startOfLocalDay(new Date());
+  const nextPending = tasklist.reduce((first, task) => {
+    const due = toDate(task.dateTime);
+    if (task.status === 'completed' || !due) return first;
+    return !first || due < toDate(first.dateTime) ? task : first;
+  }, null);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const filterCount = Number(Boolean(selectedPriority)) + Number(Boolean(selectedCategory));
   const fetchTasks = useCallback(async (showRefresh = false) => {
     if (showRefresh) setRefreshing(true);
     else setLoading(true);
@@ -346,6 +342,7 @@ const Home = props => {
     }
   }, [handleEditTask, pendingReminderTaskId, tasklist]);
 
+  const presentedTasks = useRef(new Set());
   const renderTask = ({item, index}) => {
     const due = toDate(item.dateTime);
     const isLate = item.status !== 'completed' && due && due < new Date();
@@ -360,9 +357,10 @@ const Home = props => {
 
     return (
       <Animated.View
-        entering={FadeInDown.delay(Math.min(index * 45, 270)).springify().damping(18)}
-        exiting={FadeOutUp.duration(180)}
-        layout={Layout.springify().damping(18)}
+        entering={presentedTasks.current.has(item.id) ? undefined : enter[Math.min(index, 3)]}
+        onLayout={() => presentedTasks.current.add(item.id)}
+        exiting={leave}
+        layout={reposition}
         style={[styles.taskCard, item.status === 'completed' && styles.completedCard]}
       >
         <View style={styles.taskMetaRow}>
@@ -468,13 +466,23 @@ const Home = props => {
     );
   };
 
+  const hasFilters = Boolean(filterCount || searchText.trim());
+  const suggestion = selectedSection === 'Today' && !hasFilters ? nextPending : null;
+  const createTask = () => {
+    setSelectedTask(null);
+    setIsVisible(true);
+  };
+  const clearFilters = () => {
+    setSearchText('');
+    setSelectedPriority(null);
+    setSelectedCategory(null);
+  };
+
   const header = (
     <View style={styles.headerContainer}>
       <Animated.View entering={FadeInDown.duration(460)} style={styles.topBar}>
         <View style={styles.greetingBlock}>
-          <Text style={styles.dateEyebrow}>{dateLabel.toUpperCase()}</Text>
-          <Text style={styles.greeting}>{getGreeting()},</Text>
-          <Text style={styles.firstName}>{firstName}.</Text>
+          <BrandWordmark size={17} />
         </View>
         <AnimatedPressable
           onPress={() => props.navigation.openDrawer()}
@@ -482,52 +490,31 @@ const Home = props => {
           accessibilityRole="button"
           accessibilityLabel="Open menu"
         >
-          <ProfileAvatar name={userName} avatarEmoji={avatarEmoji} size={48} />
+          <ProfileAvatar name={userName} avatarEmoji={avatarEmoji} size={39} />
         </AnimatedPressable>
       </Animated.View>
 
-      <Animated.View
-        entering={FadeInDown.delay(90).springify().damping(17)}
-        style={styles.focusCard}
-      >
-        <View style={styles.focusOrb} />
-        <View style={styles.focusTopRow}>
-          <View style={styles.focusLabelWrap}>
-            <View style={styles.focusDot} />
-            <Text style={styles.focusLabel}>DAILY FOCUS</Text>
-          </View>
-          <Text style={styles.focusPercent}>{Math.round(todayProgress * 100)}%</Text>
+      <Animated.View entering={FadeInDown.delay(90).duration(350)} style={styles.calendarCard}>
+        <View style={styles.calendarCopy}>
+          <Text style={styles.calendarGreeting}>{getGreeting()}, {firstName}</Text>
+          <Text style={styles.focusLabel}>{today.toLocaleDateString(undefined, {month: 'long', year: 'numeric'}).toUpperCase()}</Text>
+          <Text style={styles.calendarDay}>{today.getDate()}</Text>
+          <Text style={styles.weekday}>{today.toLocaleDateString(undefined, {weekday: 'long'})}</Text>
         </View>
-        <Text style={styles.focusTitle}>Make today count.</Text>
-        <Text style={styles.focusSubtitle}>
-          {todayTasks.length
-            ? `${completedToday} of ${todayTasks.length} tasks complete`
-            : 'A little progress goes a long way.'}
-        </Text>
-        <AnimatedProgressBar progress={todayProgress} />
-        <View style={styles.focusFooter}>
-          <View>
-            <Text style={styles.focusMetricLabel}>ON YOUR LIST</Text>
-            <Text style={styles.focusMetric}>{todayTasks.length} tasks</Text>
-          </View>
-          <View style={styles.focusDivider} />
-          <View>
-            <Text style={styles.focusMetricLabel}>STILL TO GO</Text>
-            <Text style={styles.focusMetric}>{Math.max(todayTasks.length - completedToday, 0)} tasks</Text>
-          </View>
-          <Text style={styles.focusSpark}>✦</Text>
-        </View>
+        <AnalogClock size={120} />
       </Animated.View>
+
+      <DailyTools tasks={tasklist} onTemplate={task => {setSelectedTask(task); setIsVisible(true);}} onReschedule={task => {setSelectedTask(task); setIsVisible(true);}} />
 
       <Animated.View entering={FadeInDown.delay(160).duration(400)} style={styles.sectionHeadingRow}>
         <View>
-          <Text style={styles.sectionEyebrow}>YOUR SPACE</Text>
+
           <Text style={styles.heading}>{selectedSection === 'Today' ? 'Your tasks' : selectedSection}</Text>
         </View>
-        <View style={styles.taskCountPill}>
-          <Text style={styles.taskCount}>{visibleTasks.length}</Text>
-          <Text style={styles.taskCountLabel}>shown</Text>
-        </View>
+        <AnimatedPressable accessibilityRole="button" accessibilityState={{expanded: filtersOpen}}
+          style={styles.filterToggle} onPress={() => setFiltersOpen(open => !open)}>
+          <Text style={styles.filterText}>Filters{filterCount ? ' · ' + filterCount : ''} {filtersOpen ? '−' : '+'}</Text>
+        </AnimatedPressable>
       </Animated.View>
 
       <View style={styles.searchWrap}>
@@ -561,6 +548,7 @@ const Home = props => {
           </Animated.View>
         ))}
       </View>
+      {filtersOpen && <Animated.View entering={FadeInDown.duration(180)}>
       <View style={styles.filterScrollWrap}>
         {PRIORITIES.map(priority => (
           <AnimatedPressable
@@ -568,7 +556,7 @@ const Home = props => {
             onPress={() => setSelectedPriority(selectedPriority === priority ? null : priority)}
             style={[styles.priorityChip, selectedPriority === priority && styles.activePriorityChip]}
           >
-            <Text style={[styles.chipText, selectedPriority === priority && styles.activeChipText]}>
+            <Text style={[styles.chipText, selectedPriority === priority && styles.filterText]}>
               {priority}
             </Text>
           </AnimatedPressable>
@@ -586,12 +574,13 @@ const Home = props => {
             onPress={() => setSelectedCategory(selectedCategory === category ? null : category)}
             style={[styles.categoryChip, selectedCategory === category && styles.activeCategoryChip]}
           >
-            <Text style={[styles.chipText, selectedCategory === category && styles.activeChipText]}>
+            <Text style={[styles.chipText, selectedCategory === category && styles.filterText]}>
               {category}
             </Text>
           </AnimatedPressable>
         ))}
       </View>
+      </Animated.View>}
     </View>
   );
 
@@ -606,13 +595,20 @@ const Home = props => {
         ListEmptyComponent={
           loading ? null : (
             <Animated.View entering={FadeInDown.springify()} style={styles.emptyState}>
-              <View style={styles.emptyIconWrap}><Text style={styles.emptyIcon}>✦</Text></View>
-              <Text style={styles.emptyTitle}>A little breathing room.</Text>
-              <Text style={styles.emptyText}>
-                {selectedSection === 'Today'
-                  ? 'Nothing due today. Enjoy the space, or add a task when you are ready.'
-                  : 'There is nothing in this view right now.'}
+              <Text style={styles.emptyTitle}>
+                {hasFilters ? 'No matching tasks' : selectedSection === 'Today' ? 'Your day is clear' : 'No tasks in this view'}
               </Text>
+              {suggestion ? (
+                <AnimatedPressable accessibilityRole="button" onPress={() => handleEditTask(suggestion)} style={styles.suggestion}>
+                  <Text style={styles.suggestionLabel}>{toDate(suggestion.dateTime) < today ? 'OVERDUE' : 'COMING UP'}</Text>
+                  <Text style={styles.suggestionTitle}>{suggestion.taskTitle}</Text>
+                  <Text style={styles.filterText}>{formatTaskDateTime(suggestion.dateTime)}   ›</Text>
+                </AnimatedPressable>
+              ) : (
+                <AnimatedPressable accessibilityRole="button" onPress={hasFilters ? clearFilters : createTask} style={styles.emptyAction}>
+                  <Text style={styles.filterText}>{hasFilters ? 'Clear search and filters' : '＋  Plan a task'}</Text>
+                </AnimatedPressable>
+              )}
             </Animated.View>
           )
         }
@@ -631,7 +627,7 @@ const Home = props => {
       />
       <Animated.View entering={ZoomIn.delay(240).springify()} style={styles.fabWrap}>
         <AnimatedPressable
-          onPress={() => {setSelectedTask(null); setIsVisible(true);}}
+          onPress={createTask}
           style={styles.fab}
           accessibilityRole="button"
           accessibilityLabel="Add a task"
@@ -643,74 +639,37 @@ const Home = props => {
       <ModalTask
         isVisible={isVisible}
         editingTask={selectedTask}
-        setEditingTask={setSelectedTask}
-        onBackdropPress={() => {
-          setIsVisible(false);
-          setSelectedTask(null);
-        }}
-        onTaskSaved={task => {
-          dispatch(upsertTask(task));
-          setSelectedTask(null);
-        }}
-        onTaskDeleted={taskId => {
-          setSelectedTask(null);
-          dispatch(removeTask(taskId));
-        }}
+        onBackdropPress={() => setIsVisible(false)}
+        onTaskSaved={task => dispatch(upsertTask(task))}
+        onTaskDeleted={taskId => dispatch(removeTask(taskId))}
       />
     </SafeAreaView>
   );
 };
 
-const AnimatedProgressBar = ({progress}) => {
-  const value = useSharedValue(0);
-  const animatedStyle = useAnimatedStyle(() => ({
-    width: `${Math.max(0, Math.min(value.value, 1)) * 100}%`,
-  }));
-
-  useEffect(() => {
-    value.value = withTiming(progress, {duration: 720});
-  }, [progress, value]);
-
-  return (
-    <View style={styles.progressTrack}>
-      <Animated.View style={[styles.progressFill, animatedStyle]} />
-    </View>
-  );
-};
-
 const styles = {
+  calendarCard: {flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.forest, paddingHorizontal: 22, paddingVertical: 12, borderRadius: 24, marginTop: 16, borderWidth: 1, borderColor: 'rgba(255,255,255,0.18)', shadowColor: Colors.forest, shadowOpacity: 0.14, shadowRadius: 18, shadowOffset: {width: 0, height: 8}, elevation: 3},
+  calendarCopy: {flex: 1, paddingRight: 10},
+  calendarGreeting: {fontFamily: Fonts.Poppins_Medium, color: '#E9F4EC', fontSize: 12, marginBottom: 5},
+  calendarDay: {fontFamily: Platform.select({ios: 'Georgia', android: 'serif'}), color: '#FFF5DC', fontSize: 54, lineHeight: 62},
+  weekday: {fontFamily: Fonts.Poppins_Medium, color: Colors.mint, fontSize: 15},
+  suggestion: {alignSelf: 'stretch', marginTop: 12, padding: 16, backgroundColor: Colors.mintSoft, borderRadius: 16},
+  suggestionLabel: {color: Colors.forestLight, fontFamily: Fonts.Poppins_Medium, fontSize: 11, letterSpacing: 1},
+  suggestionTitle: {color: Colors.ink, fontFamily: Fonts.Poppins_SemiBold, fontSize: 18, marginVertical: 4},
+  emptyAction: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 14, borderRadius: 12, marginTop: 8, backgroundColor: Colors.mintSoft},
+  filterToggle: {minHeight: 44, justifyContent: 'center', paddingHorizontal: 10},
+  filterText: {color: Colors.forest, fontFamily: Fonts.Poppins_Medium, fontSize: 13},
   screen: {flex: 1, backgroundColor: Colors.canvas},
   listContent: {paddingBottom: normalize(112)},
   headerContainer: {paddingHorizontal: normalize(20), paddingBottom: normalize(8)},
   topBar: {flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: normalize(8)},
   greetingBlock: {flex: 1},
-  dateEyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(8), letterSpacing: 1.4},
-  greeting: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: normalize(14), marginTop: normalize(7)},
-  firstName: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(27), lineHeight: normalize(34)},
-  avatarButton: {padding: normalize(5), borderRadius: normalize(30), backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, shadowColor: '#203E35', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: {width: 0, height: 5}, elevation: 2},
-  focusCard: {marginTop: normalize(18), backgroundColor: Colors.forest, borderRadius: normalize(24), padding: normalize(19), overflow: 'hidden'},
-  focusOrb: {position: 'absolute', right: normalize(-52), top: normalize(-66), width: normalize(190), height: normalize(190), borderRadius: normalize(95), backgroundColor: 'rgba(255,255,255,0.055)'},
-  focusTopRow: {flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center'},
-  focusLabelWrap: {flexDirection: 'row', alignItems: 'center'},
-  focusDot: {width: normalize(7), height: normalize(7), borderRadius: normalize(4), backgroundColor: Colors.mint, marginRight: normalize(7)},
+  greeting: {fontFamily: Fonts.Poppins_Regular, color: Colors.muted, fontSize: 13, marginTop: 2},
+  avatarButton: {padding: normalize(4), borderRadius: normalize(30), backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, shadowColor: '#203E35', shadowOpacity: 0.08, shadowRadius: 12, shadowOffset: {width: 0, height: 5}, elevation: 2},
   focusLabel: {fontFamily: Fonts.Poppins_Medium, color: Colors.mint, fontSize: normalize(8), letterSpacing: 1.3},
-  focusPercent: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(11)},
-  focusTitle: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.white, fontSize: normalize(20), marginTop: normalize(12)},
-  focusSubtitle: {fontFamily: Fonts.Poppins_Regular, color: 'rgba(255,255,255,0.72)', fontSize: normalize(10), marginTop: normalize(2)},
-  progressTrack: {height: normalize(5), borderRadius: normalize(3), backgroundColor: 'rgba(255,255,255,0.17)', marginTop: normalize(16), overflow: 'hidden'},
-  progressFill: {height: '100%', borderRadius: normalize(3), backgroundColor: Colors.mint},
-  focusFooter: {flexDirection: 'row', alignItems: 'center', marginTop: normalize(16)},
-  focusMetricLabel: {fontFamily: Fonts.Poppins_Medium, color: 'rgba(255,255,255,0.55)', fontSize: normalize(7), letterSpacing: 1},
-  focusMetric: {fontFamily: Fonts.Poppins_Medium, color: Colors.white, fontSize: normalize(10), marginTop: normalize(2)},
-  focusDivider: {width: 1, height: normalize(27), backgroundColor: 'rgba(255,255,255,0.18)', marginHorizontal: normalize(22)},
-  focusSpark: {marginLeft: 'auto', color: Colors.gold, fontSize: normalize(24)},
   sectionHeadingRow: {flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', marginTop: normalize(24), marginBottom: normalize(12)},
-  sectionEyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(7), letterSpacing: 1.2},
   heading: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.ink, fontSize: normalize(18), marginTop: normalize(2)},
-  taskCountPill: {flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.mintSoft, borderRadius: normalize(12), paddingHorizontal: normalize(9), paddingVertical: normalize(5), marginBottom: normalize(2)},
-  taskCount: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.forest, fontSize: normalize(10)},
-  taskCountLabel: {fontFamily: Fonts.Poppins_Regular, color: Colors.forestLight, fontSize: normalize(8), marginLeft: normalize(4)},
-  searchWrap: {height: normalize(46), flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderWidth: 1, borderColor: Colors.border, borderRadius: normalize(14), paddingHorizontal: normalize(12), marginBottom: normalize(12)},
+  searchWrap: {height: normalize(46), flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.surface, borderWidth: 1, borderColor: 'rgba(255,255,255,0.92)', borderRadius: normalize(14), paddingHorizontal: normalize(12), marginBottom: normalize(12)},
   searchGlyph: {fontSize: normalize(22), color: Colors.muted, marginRight: normalize(8), marginTop: normalize(-3)},
   searchInput: {flex: 1, height: '100%', color: Colors.ink, fontFamily: Fonts.Poppins_Regular, fontSize: normalize(10), paddingVertical: 0},
   clearSearch: {width: normalize(26), height: normalize(26), borderRadius: normalize(13), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.canvas},
@@ -727,7 +686,7 @@ const styles = {
   activeCategoryChip: {backgroundColor: Colors.lavender, borderColor: '#D9D1EB'},
   clearFilter: {paddingHorizontal: normalize(8), paddingVertical: normalize(5)},
   clearFilterText: {color: Colors.forestLight, fontFamily: Fonts.Poppins_Medium, fontSize: normalize(8)},
-  taskCard: {backgroundColor: Colors.surface, marginHorizontal: normalize(16), marginTop: normalize(11), padding: normalize(16), borderRadius: normalize(20), borderWidth: 1, borderColor: Colors.border, shadowColor: '#203E35', shadowOpacity: 0.045, shadowRadius: 11, shadowOffset: {width: 0, height: 4}, elevation: 1},
+  taskCard: {backgroundColor: Colors.surface, marginHorizontal: normalize(16), marginTop: normalize(11), padding: normalize(16), borderRadius: normalize(20), borderWidth: 1, borderColor: 'rgba(255,255,255,0.94)', shadowColor: '#203E35', shadowOpacity: 0.065, shadowRadius: 14, shadowOffset: {width: 0, height: 5}, elevation: 2},
   completedCard: {backgroundColor: '#FAFBF9'},
   taskMetaRow: {flexDirection: 'row', alignItems: 'center', marginBottom: normalize(9)},
   priorityBadge: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(7), letterSpacing: 0.5, paddingHorizontal: normalize(8), paddingVertical: normalize(4), borderRadius: normalize(7), overflow: 'hidden'},
@@ -736,7 +695,7 @@ const styles = {
   lowPriorityBadge: {backgroundColor: Colors.lavender, color: '#655A83'},
   categoryTag: {fontFamily: Fonts.Poppins_Medium, color: Colors.muted, fontSize: normalize(8), marginLeft: normalize(8)},
   overdueBadge: {fontFamily: Fonts.Poppins_Medium, color: Colors.rose, fontSize: normalize(7), letterSpacing: 0.5, marginLeft: 'auto'},
-  taskTitle: {color: Colors.ink, fontFamily: Fonts.Poppins_SemiBold, fontSize: normalize(13), lineHeight: normalize(19)},
+  taskTitle: {color: Colors.ink, fontFamily: Fonts.Poppins_SemiBold, fontSize: 18, lineHeight: 25},
   completedTitle: {color: Colors.muted, textDecorationLine: 'line-through'},
   description: {fontFamily: Fonts.Poppins_Regular, fontSize: normalize(9), color: '#65736D', marginTop: normalize(5), lineHeight: normalize(14)},
   dueRow: {flexDirection: 'row', alignItems: 'center', marginTop: normalize(11)},
@@ -770,11 +729,8 @@ const styles = {
   completeButton: {flex: 1.4, minHeight: normalize(35), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.forestLight, borderRadius: normalize(11)},
   completeGlyph: {fontSize: normalize(11), color: Colors.mint, marginRight: normalize(5)},
   completeText: {fontFamily: Fonts.Poppins_Medium, fontSize: normalize(8), color: Colors.white},
-  emptyState: {alignItems: 'center', paddingHorizontal: normalize(34), paddingTop: normalize(30), paddingBottom: normalize(16)},
-  emptyIconWrap: {width: normalize(50), height: normalize(50), borderRadius: normalize(25), alignItems: 'center', justifyContent: 'center', backgroundColor: Colors.mintSoft},
-  emptyIcon: {fontSize: normalize(22), color: Colors.forestLight},
+  emptyState: {marginHorizontal: normalize(20), marginTop: 8, alignItems: 'flex-start', padding: 16, backgroundColor: Colors.surface, borderRadius: 18},
   emptyTitle: {fontFamily: Fonts.Poppins_SemiBold, fontSize: normalize(12), color: Colors.ink, marginTop: normalize(12)},
-  emptyText: {textAlign: 'center', color: Colors.muted, fontFamily: Fonts.Poppins_Regular, fontSize: normalize(9), lineHeight: normalize(15), marginTop: normalize(5)},
   loadingIndicator: {margin: normalize(18)},
   fabWrap: {position: 'absolute', bottom: normalize(18), right: normalize(18)},
   fab: {height: normalize(48), flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: normalize(18), borderRadius: normalize(24), backgroundColor: Colors.forest, shadowColor: Colors.forest, shadowOpacity: 0.25, shadowRadius: 13, shadowOffset: {width: 0, height: 7}, elevation: 6},

@@ -1,13 +1,12 @@
 import React, {useEffect, useState} from 'react';
 import {Text, View} from 'react-native';
 import DatePicker from 'react-native-date-picker';
-import Animated, {FadeIn} from 'react-native-reanimated';
 import normalize from '../utils/normalize';
 import {Colors, Fonts} from '../themes/Themes';
 import AnimatedPressable from './AnimatedPressable';
 import {toDate} from '../utils/taskHelpers';
 
-const DateTimePickerComponent = ({dateTime, setDateTime}) => {
+const DateTimePickerComponent = ({dateTime, setDateTime, invalidStyle}) => {
   const [open, setOpen] = useState(false);
   const [pickerDate, setPickerDate] = useState(toDate(dateTime) || new Date());
   const selectedDate = toDate(dateTime);
@@ -18,12 +17,11 @@ const DateTimePickerComponent = ({dateTime, setDateTime}) => {
 
   return (
     <>
-      <Animated.View entering={FadeIn.duration(280)}>
         <AnimatedPressable
           onPress={() => setOpen(true)}
           accessibilityRole="button"
           accessibilityLabel={selectedDate ? 'Change task date and time' : 'Choose task date and time'}
-          style={styles.dateCard}
+          style={[styles.dateCard, invalidStyle]}
         >
           <View style={styles.calendarTile}>
             <Text style={styles.calendarGlyph}>◷</Text>
@@ -50,7 +48,6 @@ const DateTimePickerComponent = ({dateTime, setDateTime}) => {
             <Text style={styles.chevron}>›</Text>
           </View>
         </AnimatedPressable>
-      </Animated.View>
       <DatePicker
         modal
         open={open}

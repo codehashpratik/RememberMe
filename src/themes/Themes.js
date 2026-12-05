@@ -8,7 +8,7 @@ const Colors = {
   sea_Green: '#50C2C9',
   grey_white: '#F0F4F3',
   canvas: '#F5F4EF',
-  surface: '#FFFFFF',
+  surface: 'rgba(255, 255, 255, 0.88)',
   ink: '#182724',
   muted: '#7D8984',
   forest: '#143E37',

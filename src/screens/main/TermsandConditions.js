@@ -1,7 +1,9 @@
+import Motion from 'react-native-reanimated';
+import {enter} from '../../components/motion';
+import BrandWordmark from '../../components/BrandWordmark';
 import React from 'react';
 import {ScrollView, StatusBar, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import Animated, {FadeInDown} from 'react-native-reanimated';
 import {Colors, Fonts} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import AnimatedPressable from '../../components/AnimatedPressable';
@@ -23,33 +25,33 @@ const TermsandConditions = ({navigation}) => (
   <SafeAreaView style={styles.screen}>
     <StatusBar barStyle="dark-content" backgroundColor={Colors.canvas} />
     <View style={styles.page}>
-      <Animated.View entering={FadeInDown.duration(350)} style={styles.topBar}>
+      <Motion.View entering={enter[0]} style={styles.topBar}>
         <AnimatedPressable onPress={() => navigation.openDrawer()} style={styles.menuButton} accessibilityLabel="Open menu">
           <Text style={styles.menuGlyph}>☰</Text>
         </AnimatedPressable>
         <Text style={styles.topTitle}>The details</Text>
         <View style={styles.topSpacer} />
-      </Animated.View>
-      <Animated.View entering={FadeInDown.delay(70).springify().damping(18)} style={styles.introCard}>
+      </Motion.View>
+      <Motion.View entering={enter[1]} style={styles.introCard}>
         <View style={styles.documentIcon}><Text style={styles.documentGlyph}>§</Text></View>
         <View style={styles.introCopy}>
-          <Text style={styles.eyebrow}>REMEMBERME</Text>
+          <BrandWordmark dark size={18} />
           <Text style={styles.title}>Terms & conditions</Text>
           <Text style={styles.date}>Effective date · 2026</Text>
         </View>
-      </Animated.View>
+      </Motion.View>
       <ScrollView style={styles.scroll} contentContainerStyle={styles.termsContent} showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.delay(130).duration(350)} style={styles.leadCard}>
+        <Motion.View entering={enter[2]} style={styles.leadCard}>
           <Text style={styles.leadText}>Welcome to RememberMe. By using this app, you agree to the following terms and conditions. Please read them carefully.</Text>
-        </Animated.View>
+        </Motion.View>
         {TERMS.map(([heading, paragraph], index) => (
-          <Animated.View key={heading} entering={FadeInDown.delay(160 + Math.min(index * 22, 180)).duration(340)} style={styles.termCard}>
+          <Motion.View entering={enter[3]} key={heading} style={styles.termCard}>
             <View style={styles.termIndex}><Text style={styles.indexText}>{String(index + 1).padStart(2, '0')}</Text></View>
             <View style={styles.termCopy}>
               <Text style={styles.heading}>{heading}</Text>
               <Text style={styles.paragraph}>{paragraph}</Text>
             </View>
-          </Animated.View>
+          </Motion.View>
         ))}
         <View style={{height: normalize(25)}} />
       </ScrollView>
@@ -68,8 +70,7 @@ const styles = {
   introCard: {flexDirection: 'row', alignItems: 'center', backgroundColor: Colors.forest, padding: normalize(15), borderRadius: normalize(19), marginTop: normalize(4), marginBottom: normalize(12)},
   documentIcon: {width: normalize(42), height: normalize(42), borderRadius: normalize(14), backgroundColor: 'rgba(255,255,255,0.12)', alignItems: 'center', justifyContent: 'center'},
   documentGlyph: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.mint, fontSize: normalize(20)},
-  introCopy: {marginLeft: normalize(11)},
-  eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.mint, fontSize: normalize(6), letterSpacing: 1.1},
+  introCopy: {flex: 1, marginLeft: normalize(11)},
   title: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.white, fontSize: normalize(12), marginTop: normalize(2)},
   date: {fontFamily: Fonts.Poppins_Regular, color: 'rgba(255,255,255,0.65)', fontSize: normalize(7), marginTop: normalize(2)},
   scroll: {flex: 1},

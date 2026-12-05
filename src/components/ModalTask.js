@@ -1,6 +1,10 @@
-import React, {useEffect, useState} from 'react';
+import React, {useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {
   Alert,
+  Animated as NativeAnimated,
+  PanResponder,
+  Pressable,
+  Dimensions,
   KeyboardAvoidingView,
   Platform,
   ScrollView,
@@ -10,7 +14,7 @@ import {
   View,
 } from 'react-native';
 import Modal from 'react-native-modal';
-import Animated, {FadeInDown, Layout} from 'react-native-reanimated';
+import Animated, {Layout} from 'react-native-reanimated';
 import auth from '@react-native-firebase/auth';
 import firestore from '@react-native-firebase/firestore';
 import {useDispatch} from 'react-redux';
@@ -42,11 +46,28 @@ const ModalTask = ({
   isVisible = false,
   onBackdropPress = () => {},
   editingTask = null,
-  setEditingTask,
   onTaskSaved = () => {},
   onTaskDeleted = () => {},
 }) => {
-  const [priority, setPriority] = useState('Medium');
+  const drag = useRef(new NativeAnimated.Value(0)).current;
+  const handleGesture = useMemo(() => {
+    const settle = () => NativeAnimated.spring(drag, {
+      toValue: 0, overshootClamping: true, useNativeDriver: false,
+    }).start();
+    return PanResponder.create({
+      onMoveShouldSetPanResponder: (_, {dx, dy}) => dy > 4 && dy > Math.abs(dx),
+      onPanResponderMove: (_, {dy}) => drag.setValue(Math.max(0, dy)),
+      onPanResponderRelease: (_, {dy, vy}) => {
+        if (dy >= 32 || (dy > 10 && vy > 0.5)) onBackdropPress();
+        else settle();
+      },
+      onPanResponderTerminate: settle,
+    });
+  }, [drag, onBackdropPress]);
+  useLayoutEffect(() => {
+    if (isVisible) drag.setValue(0);
+  }, [drag, isVisible]);
+  const [priority, setPriority] = useState(null);
   const [taskTitle, setTaskTitle] = useState('');
   const [taskInfo, setTaskInfo] = useState('');
   const [whyItMatters, setWhyItMatters] = useState('');
@@ -57,10 +78,23 @@ const ModalTask = ({
   const [subtasks, setSubtasks] = useState([]);
   const [newSubtask, setNewSubtask] = useState('');
   const [dateTime, setDateTime] = useState(null);
+  const [submitted, setSubmitted] = useState(false);
+  const shake = useRef(new NativeAnimated.Value(0)).current;
+  const form = useRef(null);
+  const positions = useRef({});
+  const errors = {name: !taskTitle.trim(), date: !dateTime, priority: !priority};
+  const fieldProps = key => ({
+    onLayout: event => { positions.current[key] = event.nativeEvent.layout.y; },
+    style: submitted && errors[key] ? {transform: [{translateX: shake}]} : undefined,
+  });
+  const invalid = key => submitted && errors[key];
   const [saving, setSaving] = useState(false);
   const dispatch = useDispatch();
 
-  useEffect(() => {
+  useLayoutEffect(() => {
+    if (!isVisible) return;
+    setSubmitted(false);
+    setNewSubtask('');
     if (editingTask) {
       setTaskTitle(editingTask.taskTitle || '');
       setTaskInfo(editingTask.taskInfo || '');
@@ -77,19 +111,17 @@ const ModalTask = ({
       setTaskInfo('');
       setWhyItMatters('');
       setCompletionNote('');
-      setPriority('Medium');
+      setPriority(null);
       setCategory('Personal');
       setRepeatRule('none');
       setReminderEnabled(true);
       setSubtasks([]);
-      setNewSubtask('');
       setDateTime(null);
     }
   }, [editingTask, isVisible]);
 
   const handleClose = () => {
     onBackdropPress();
-    setEditingTask?.(null);
   };
 
   const handleAddSubtask = () => {
@@ -109,8 +141,15 @@ const ModalTask = ({
   };
 
   const handleAddOrEditTask = async () => {
-    if (!taskTitle.trim() || !dateTime) {
-      Alert.alert('Task details needed', 'Add a title and choose a due date and time.');
+    const firstMissing = Object.keys(errors).find(key => errors[key]);
+    if (firstMissing) {
+      setSubmitted(true);
+      form.current?.scrollTo({y: Math.max(0, (positions.current[firstMissing] || 0) - 36), animated: false});
+      shake.stopAnimation();
+      shake.setValue(0);
+      NativeAnimated.sequence([-6, 6, -4, 4, 0].map(toValue =>
+        NativeAnimated.timing(shake, {toValue, duration: 55, useNativeDriver: true}),
+      )).start();
       return;
     }
 
@@ -183,7 +222,7 @@ const ModalTask = ({
       }
 
       onTaskSaved(savedTask);
-      showMessage(editingTask ? 'Task updated.' : 'Task added.');
+      showMessage(editingTask?.id ? 'Task updated.' : 'Task added.');
       handleClose();
     } catch (error) {
       Alert.alert('Could not save task', String(error?.message || error));
@@ -224,46 +263,59 @@ const ModalTask = ({
 
   return (
     <Modal
+      statusBarTranslucent
+      deviceHeight={Platform.OS === 'android' ? Dimensions.get('screen').height : undefined}
       isVisible={isVisible}
       onBackdropPress={handleClose}
       onBackButtonPress={handleClose}
-      onSwipeComplete={handleClose}
-      swipeDirection={['down']}
       backdropOpacity={0.42}
       animationIn="slideInUp"
       animationOut="slideOutDown"
-      animationInTiming={360}
+      animationInTiming={260}
       animationOutTiming={260}
-      useNativeDriver
+      useNativeDriver={false}
+      backdropTransitionOutTiming={0}
       useNativeDriverForBackdrop
       style={styles.modalBackdrop}
-      avoidKeyboard
     >
       <KeyboardAvoidingView
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         style={styles.modalOuter}
       >
-        <View style={styles.sheetHandle} />
+        <NativeAnimated.View style={[styles.sheetBody, {transform: [{translateY: drag}]}]}>
+          <View style={styles.toolbar}>
+            <View style={styles.handleArea} {...handleGesture.panHandlers}>
+              <View pointerEvents="none" style={styles.sheetHandle} />
+            </View>
+            <Pressable accessibilityRole="button" accessibilityLabel="Close task form"
+              style={styles.closeButton} onPress={handleClose}>
+              <Text style={styles.closeLabel}>×</Text>
+            </Pressable>
+          </View>
         <ScrollView
+          ref={form}
           style={styles.modal}
           contentContainerStyle={styles.modalContent}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+          showsVerticalScrollIndicator
         >
-          <Animated.View entering={FadeInDown.duration(380)} style={styles.sheetHeading}>
-            <Text style={styles.eyebrow}>{editingTask ? 'MAKE A SMALL TWEAK' : 'MAKE SPACE FOR IT'}</Text>
-            <Text style={styles.title}>{editingTask ? 'Refine your task.' : 'What matters today?'}</Text>
+          <View style={styles.sheetHeading}>
+            <Text style={styles.eyebrow}>{editingTask?.id ? 'MAKE A SMALL TWEAK' : 'MAKE SPACE FOR IT'}</Text>
+            <Text style={styles.title}>{editingTask?.id ? 'Refine your task.' : 'What matters today?'}</Text>
             <Text style={styles.subtitle}>Give it a time, a little context, and room to happen.</Text>
-          </Animated.View>
+          </View>
+          <NativeAnimated.View {...fieldProps('name')}>
           <TextInput
             value={taskTitle}
             onChangeText={setTaskTitle}
             placeholder="Give it a clear name"
             placeholderTextColor={Colors.muted}
-            style={[styles.input, styles.titleInput]}
+            style={[styles.input, styles.titleInput, invalid('name') && styles.invalid]}
             maxLength={120}
             returnKeyType="next"
           />
+            {invalid('name') && <FieldError>Task name is required.</FieldError>}
+          </NativeAnimated.View>
           <TextInput
             value={taskInfo}
             onChangeText={setTaskInfo}
@@ -294,10 +346,14 @@ const ModalTask = ({
           )}
 
           <Text style={styles.label}>WHEN</Text>
-          <DateTimePickerComponent dateTime={dateTime} setDateTime={setDateTime} />
+          <NativeAnimated.View {...fieldProps('date')}>
+            <DateTimePickerComponent dateTime={dateTime} setDateTime={setDateTime} invalidStyle={invalid('date') && styles.invalid} />
+            {invalid('date') && <FieldError>Date and time are required.</FieldError>}
+          </NativeAnimated.View>
 
           <Text style={styles.label}>PRIORITY</Text>
-          <View style={styles.optionRow}>
+          <NativeAnimated.View {...fieldProps('priority')}>
+          <View style={[styles.optionRow, invalid('priority') && styles.invalid]}>
             {PRIORITIES.map(value => (
               <OptionChip
                 key={value}
@@ -307,6 +363,8 @@ const ModalTask = ({
               />
             ))}
           </View>
+            {invalid('priority') && <FieldError>Priority is required.</FieldError>}
+          </NativeAnimated.View>
 
           <Text style={styles.label}>CATEGORY</Text>
           <View style={styles.optionRow}>
@@ -385,7 +443,7 @@ const ModalTask = ({
             style={[styles.saveButton, saving && {opacity: 0.65}]}
           >
             <Text style={styles.saveButtonText}>
-              {saving ? 'Saving…' : editingTask ? 'Save changes' : 'Add to my day  →'}
+              {saving ? 'Saving…' : editingTask?.id ? 'Save changes' : 'Add to my day  →'}
             </Text>
           </AnimatedPressable>
           {editingTask?.id && (
@@ -397,10 +455,15 @@ const ModalTask = ({
             <Text style={styles.cancelText}>Cancel</Text>
           </AnimatedPressable>
         </ScrollView>
+        </NativeAnimated.View>
       </KeyboardAvoidingView>
     </Modal>
   );
 };
+
+const FieldError = ({children}) => (
+  <Text accessibilityLiveRegion="polite" style={styles.errorText}>ⓘ  {children}</Text>
+);
 
 const OptionChip = ({label, selected, onPress}) => (
   <AnimatedPressable
@@ -412,10 +475,17 @@ const OptionChip = ({label, selected, onPress}) => (
 );
 
 const styles = {
+  invalid: {borderColor: '#B53239', borderWidth: 1.5, borderRadius: 12},
+  errorText: {color: '#A52430', fontFamily: Fonts.Poppins_Medium, fontSize: 13, marginTop: 4},
   modalBackdrop: {margin: 0, justifyContent: 'flex-end'},
-  modalOuter: {width: '100%', maxHeight: '94%', alignItems: 'center'},
-  sheetHandle: {width: normalize(40), height: normalize(4), borderRadius: 3, backgroundColor: '#C7D0C9', marginBottom: normalize(9)},
-  modal: {width: '100%', maxHeight: '100%', backgroundColor: Colors.canvas, borderTopLeftRadius: normalize(28), borderTopRightRadius: normalize(28)},
+  modalOuter: {width: '100%', height: '94%', alignItems: 'center'},
+  sheetBody: {flex: 1, width: '100%', backgroundColor: Colors.canvas, borderTopLeftRadius: 24, borderTopRightRadius: 24, overflow: 'hidden'},
+  toolbar: {height: 48, flexDirection: 'row', alignItems: 'center'},
+  closeButton: {position: 'absolute', right: 8, minHeight: 44, paddingHorizontal: 14, justifyContent: 'center'},
+  closeLabel: {fontFamily: Fonts.Poppins_Medium, fontSize: 28, color: Colors.forest},
+  handleArea: {height: 48, flex: 1, alignItems: 'center', justifyContent: 'center'},
+  sheetHandle: {width: normalize(40), height: normalize(4), borderRadius: 3, backgroundColor: '#C7D0C9'},
+  modal: {width: '100%', flex: 1, backgroundColor: Colors.canvas, borderTopLeftRadius: normalize(28), borderTopRightRadius: normalize(28)},
   modalContent: {paddingHorizontal: normalize(21), paddingTop: normalize(10), paddingBottom: normalize(26)},
   sheetHeading: {marginBottom: normalize(8)},
   eyebrow: {fontFamily: Fonts.Poppins_Medium, color: Colors.forestLight, fontSize: normalize(7), letterSpacing: 1.4},

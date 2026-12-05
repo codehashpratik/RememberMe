@@ -1,47 +1,34 @@
-import React, {useEffect, useState} from 'react';
-import {Modal, Text, View} from 'react-native';
-import Animated, {FadeInDown, ZoomIn} from 'react-native-reanimated';
+import Motion from 'react-native-reanimated';
+import {enter, pop} from './motion';
+import React, {useLayoutEffect, useState} from 'react';
+import {Modal, ScrollView, Text, View} from 'react-native';
 import {Colors, Fonts} from '../themes/Themes';
 import normalize from '../utils/normalize';
 import AnimatedPressable from './AnimatedPressable';
 
-const AVATARS = ['🙂', '😄', '😎', '🤓', '🧠', '🌻', '🐼', '🚀'];
+import AvatarOptions, {initialsKey} from './AvatarOptions';
 
-const AvatarPickerModal = ({isVisible, onClose, onAvatarSelect, currentAvatar}) => {
-  const [selectedAvatar, setSelectedAvatar] = useState(currentAvatar || AVATARS[0]);
+const AvatarPickerModal = ({isVisible, onClose, onAvatarSelect, currentAvatar, name}) => {
+  const [selectedAvatar, setSelectedAvatar] = useState(currentAvatar || initialsKey);
 
-  useEffect(() => {
-    if (isVisible) setSelectedAvatar(currentAvatar || AVATARS[0]);
+  useLayoutEffect(() => {
+    if (isVisible) setSelectedAvatar(currentAvatar || initialsKey);
   }, [currentAvatar, isVisible]);
 
   return (
     <Modal
+      statusBarTranslucent
       visible={isVisible}
       transparent
       animationType="slide"
       onRequestClose={onClose}
     >
       <View style={styles.overlay}>
-        <Animated.View entering={FadeInDown.duration(250)} style={styles.container}>
-          <Animated.View entering={ZoomIn.delay(60).springify()} style={styles.titleMark}><Text style={styles.titleGlyph}>✦</Text></Animated.View>
+        <Motion.View entering={enter[0]} style={styles.container}>
+          <Motion.View entering={pop} style={styles.titleMark}><Text style={styles.titleGlyph}>✦</Text></Motion.View>
           <Text style={styles.eyebrow}>MAKE IT YOURS</Text>
           <Text style={styles.title}>Choose an avatar</Text>
-          <View style={styles.grid}>
-            {AVATARS.map(avatar => (
-              <AnimatedPressable
-                key={avatar}
-                accessibilityRole="button"
-                accessibilityLabel={`Select ${avatar} avatar`}
-                onPress={() => setSelectedAvatar(avatar)}
-                style={[
-                  styles.avatar,
-                  selectedAvatar === avatar && styles.selected,
-                ]}
-              >
-                <Text style={styles.emoji}>{avatar}</Text>
-              </AnimatedPressable>
-            ))}
-          </View>
+          <ScrollView style={styles.options}><AvatarOptions name={name} value={selectedAvatar} onChange={setSelectedAvatar} /></ScrollView>
           <AnimatedPressable
             style={styles.button}
             onPress={() => {
@@ -54,13 +41,14 @@ const AvatarPickerModal = ({isVisible, onClose, onAvatarSelect, currentAvatar}) 
           <AnimatedPressable style={styles.cancel} onPress={onClose}>
             <Text style={styles.cancelText}>Cancel</Text>
           </AnimatedPressable>
-        </Animated.View>
+        </Motion.View>
       </View>
     </Modal>
   );
 };
 
 const styles = {
+  options: {flexShrink: 1},
   overlay: {
     flex: 1,
     backgroundColor: 'rgba(17,36,31,0.5)',
@@ -69,7 +57,7 @@ const styles = {
     padding: normalize(20),
   },
   container: {
-    width: '100%',
+    width: '100%', maxHeight: '94%',
     backgroundColor: Colors.canvas,
     borderRadius: normalize(22),
     padding: normalize(18),

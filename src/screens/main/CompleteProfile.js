@@ -1,3 +1,5 @@
+import Motion from 'react-native-reanimated';
+import {enter} from '../../components/motion';
 import React, {useState} from 'react';
 import {
   Alert,
@@ -7,7 +9,6 @@ import {
   Text,
   View,
 } from 'react-native';
-import Animated, {FadeInDown, FadeInUp} from 'react-native-reanimated';
 import firestore from '@react-native-firebase/firestore';
 import auth from '@react-native-firebase/auth';
 import {Colors, Fonts} from '../../themes/Themes';
@@ -17,11 +18,11 @@ import TextInput1 from '../../components/TextInput1';
 import ProfileAvatar from '../../components/ProfileAvatar';
 import AnimatedPressable from '../../components/AnimatedPressable';
 
-const AVATARS = ['🙂', '😄', '😎', '🤓', '🧠', '🌻', '🐼', '🚀'];
+import AvatarOptions, {initialsKey} from '../../components/AvatarOptions';
 
 const CompleteProfile = ({onProfileComplete}) => {
   const [name, setName] = useState('');
-  const [avatarEmoji, setAvatarEmoji] = useState('🙂');
+  const [avatarEmoji, setAvatarEmoji] = useState(initialsKey);
   const [loading, setLoading] = useState(false);
 
   const handleSaveProfile = async () => {
@@ -60,35 +61,21 @@ const CompleteProfile = ({onProfileComplete}) => {
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
-        <Animated.View entering={FadeInDown.duration(420)} style={styles.intro}>
+        <Motion.View entering={enter[0]} style={styles.intro}>
           <Text style={styles.eyebrow}>ONE LAST THING</Text>
           <Text style={styles.title}>Make it feel like yours.</Text>
           <Text style={styles.subtitle}>A name and a small detail help make your reminders feel more personal.</Text>
-        </Animated.View>
+        </Motion.View>
 
-        <Animated.View entering={FadeInDown.delay(100).springify().damping(18)} style={styles.profileCard}>
+        <Motion.View entering={enter[1]} style={styles.profileCard}>
           <View style={styles.avatarPreview}>
             <ProfileAvatar name={name} avatarEmoji={avatarEmoji} size={64} />
           </View>
           <Text style={styles.fieldLabel}>YOUR NAME</Text>
           <TextInput1 placeholder="What should we call you?" value={name} onChangeText={setName} returnKeyType="done" onSubmitEditing={handleSaveProfile} />
           <Text style={[styles.fieldLabel, styles.avatarLabel]}>CHOOSE A LOCAL AVATAR</Text>
-          <View style={styles.avatarGrid}>
-            {AVATARS.map((avatar, index) => (
-              <Animated.View key={avatar} entering={FadeInUp.delay(140 + index * 35).duration(260)}>
-                <AnimatedPressable
-                  accessibilityRole="button"
-                  accessibilityLabel={`Select ${avatar} avatar`}
-                  onPress={() => setAvatarEmoji(avatar)}
-                  style={[styles.avatarOption, avatarEmoji === avatar && styles.avatarOptionSelected]}
-                >
-                  <Text style={styles.avatarEmoji}>{avatar}</Text>
-                  {avatarEmoji === avatar && <View style={styles.selectedDot}><Text style={styles.selectedCheck}>✓</Text></View>}
-                </AnimatedPressable>
-              </Animated.View>
-            ))}
-          </View>
-        </Animated.View>
+          <AvatarOptions name={name} value={avatarEmoji} onChange={setAvatarEmoji} />
+        </Motion.View>
 
         <AnimatedPressable onPress={handleSaveProfile} disabled={loading} style={[styles.continueButton, loading && styles.buttonLoading]}>
           <Text style={styles.continueText}>{loading ? 'Saving…' : 'Continue'}</Text>

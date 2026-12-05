@@ -1,7 +1,8 @@
+import Motion from 'react-native-reanimated';
+import {enter} from '../../components/motion';
 import React from 'react';
 import {Alert, Linking, StatusBar, Text, View} from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
-import Animated, {FadeInDown} from 'react-native-reanimated';
 import {Colors, Fonts} from '../../themes/Themes';
 import normalize from '../../utils/normalize';
 import AnimatedPressable from '../../components/AnimatedPressable';
@@ -22,23 +23,23 @@ const ContactUs = ({navigation}) => {
     <SafeAreaView style={styles.screen}>
       <StatusBar barStyle="dark-content" backgroundColor={Colors.canvas} />
       <View style={styles.page}>
-        <Animated.View entering={FadeInDown.duration(360)} style={styles.topBar}>
+        <Motion.View entering={enter[0]} style={styles.topBar}>
           <AnimatedPressable style={styles.menuButton} onPress={() => navigation.openDrawer()} accessibilityLabel="Open menu">
             <Text style={styles.menuGlyph}>☰</Text>
           </AnimatedPressable>
           <Text style={styles.topTitle}>A note to us</Text>
           <View style={styles.topSpacer} />
-        </Animated.View>
+        </Motion.View>
 
-        <Animated.View entering={FadeInDown.delay(80).springify().damping(18)} style={styles.heroCard}>
+        <Motion.View entering={enter[1]} style={styles.heroCard}>
           <View style={styles.heroGlow} />
           <View style={styles.heroIcon}><Text style={styles.heroGlyph}>✉</Text></View>
           <Text style={styles.eyebrow}>WE’RE HERE TO HELP</Text>
           <Text style={styles.title}>Something on your mind?</Text>
           <Text style={styles.subtitle}>We read every note. Tell us what is working, what feels confusing, or what you would love to see next.</Text>
-        </Animated.View>
+        </Motion.View>
 
-        <Animated.View entering={FadeInDown.delay(150).duration(380)} style={styles.contactCard}>
+        <Motion.View entering={enter[2]} style={styles.contactCard}>
           <Text style={styles.fieldLabel}>EMAIL SUPPORT</Text>
           <Text style={styles.email}>{SUPPORT_EMAIL}</Text>
           <Text style={styles.responseNote}>For account, reminder, or app feedback.</Text>
@@ -46,7 +47,7 @@ const ContactUs = ({navigation}) => {
             <Text style={styles.sendText}>Write us an email</Text>
             <Text style={styles.sendArrow}>↗</Text>
           </AnimatedPressable>
-        </Animated.View>
+        </Motion.View>
         <Text style={styles.footerNote}>Thanks for helping RememberMe get better.</Text>
       </View>
     </SafeAreaView>
