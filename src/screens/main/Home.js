@@ -1,3 +1,4 @@
+import {Celebration, DrawCheck, EmptyIllustration, ExpandableDetails, SwipeTask} from '../../components/TaskMotion';
 import DidYouKnow from '../../components/DidYouKnow';
 import DailyTools from '../../components/DailyTools';
 import {enter, leave, reposition} from '../../components/motion';
@@ -18,6 +19,7 @@ import {
 } from 'react-native';
 import {SafeAreaView} from 'react-native-safe-area-context';
 import Animated, {
+  FadeIn,
   FadeInDown,
   ZoomIn,
 } from 'react-native-reanimated';
@@ -65,6 +67,11 @@ const getGreeting = () => {
 };
 
 const Home = props => {
+  const [expanded, setExpanded] = useState({});
+  const [completing, setCompleting] = useState(null);
+  const [celebrating, setCelebrating] = useState(false);
+  const completionLock = useRef(new Set());
+  useEffect(() => {if (!celebrating) return; const timer = setTimeout(() => setCelebrating(false), 2000); return () => clearTimeout(timer);}, [celebrating]);
   const [isVisible, setIsVisible] = useState(false);
   const [selectedTask, setSelectedTask] = useState(null);
   const [selectedSection, setSelectedSection] = useState('Today');
@@ -177,7 +184,8 @@ const Home = props => {
 
   const handleMarkComplete = useCallback(async task => {
     const currentUser = auth().currentUser;
-    if (!currentUser || !task.id) return;
+    if (!currentUser || !task.id || completionLock.current.has(task.id)) return;
+    completionLock.current.add(task.id);
 
     const completedAt = new Date();
     const updatedTask = {...task, status: 'completed', completedAt};
@@ -191,6 +199,10 @@ const Home = props => {
           status: 'completed',
           completedAt: firestore.FieldValue.serverTimestamp(),
         });
+      setCompleting(task.id);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      setCompleting(null);
+      if (toDate(task.dateTime) && isSameLocalDay(toDate(task.dateTime), new Date()) && !tasklist.some(other => other.id !== task.id && other.status !== 'completed' && toDate(other.dateTime) && isSameLocalDay(toDate(other.dateTime), new Date()))) setCelebrating(true);
       dispatch(upsertTask(updatedTask));
       await cancelTaskReminder(task.id);
 
@@ -222,8 +234,8 @@ const Home = props => {
     } catch (error) {
       Alert.alert('Could not update task', String(error?.message || error));
       fetchTasks();
-    }
-  }, [dispatch, fetchTasks]);
+    } finally {completionLock.current.delete(task.id); setCompleting(null);}
+  }, [dispatch, fetchTasks, tasklist]);
 
   const handleToggleSubtask = useCallback(async (task, stepId) => {
     const currentUser = auth().currentUser;
@@ -357,6 +369,7 @@ const Home = props => {
           : styles.mediumPriorityBadge;
 
     return (
+      <SwipeTask disabled={item.status === 'completed' || completing === item.id} onComplete={() => handleMarkComplete(item)} onReschedule={() => handleEditTask(item)}>
       <Animated.View
         entering={presentedTasks.current.has(item.id) ? undefined : enter[Math.min(index, 3)]}
         onLayout={() => presentedTasks.current.add(item.id)}
@@ -364,6 +377,7 @@ const Home = props => {
         layout={reposition}
         style={[styles.taskCard, item.status === 'completed' && styles.completedCard]}
       >
+        {completing === item.id && <Animated.View entering={FadeIn.duration(250)} pointerEvents="none" style={{position: 'absolute', top: 0, bottom: 0, left: 0, right: 0, backgroundColor: '#C9F0DF', borderRadius: 20, opacity: 0.4}} />}
         <View style={styles.taskMetaRow}>
           <Text style={[styles.priorityBadge, priorityStyle]}>
             {(item.priority || 'Medium').toUpperCase()}
@@ -386,6 +400,9 @@ const Home = props => {
             <Text style={styles.repeatLabel}>↻ {item.repeatRule}</Text>
           )}
         </View>
+        <AnimatedPressable onPress={() => setExpanded(previous => ({...previous, [item.id]: !previous[item.id]}))} accessibilityRole="button" accessibilityState={{expanded: !!expanded[item.id]}} style={{paddingVertical: 10}}><Text style={styles.filterText}>{expanded[item.id] ? 'Hide notes & checklist  −' : 'Notes & checklist  ＋'}</Text></AnimatedPressable>
+        {expanded[item.id] && <ExpandableDetails>
+        {!!item.taskInfo && <Text style={styles.description}>{item.taskInfo}</Text>}
         {!!item.whyItMatters && (
           <View style={styles.memoryNoteWrap}>
             <Text style={styles.memoryGlyph}>✦</Text>
@@ -406,7 +423,7 @@ const Home = props => {
                 ]}
               />
             </View>
-            {checklist.slice(0, 3).map(step => (
+            {checklist.map(step => (
               <AnimatedPressable
                 key={step.id}
                 style={styles.stepRow}
@@ -421,9 +438,7 @@ const Home = props => {
                 </Text>
               </AnimatedPressable>
             ))}
-            {checklist.length > 3 && (
-              <Text style={styles.moreSteps}>+{checklist.length - 3} more steps</Text>
-            )}
+
           </View>
         )}
         {!!item.completionNote && item.status === 'completed' && (
@@ -432,6 +447,7 @@ const Home = props => {
             <Text style={styles.memoryNote}>Outcome · {item.completionNote}</Text>
           </View>
         )}
+        </ExpandableDetails>}
         <View style={styles.actionRow}>
           <AnimatedPressable
             style={styles.editButton}
@@ -458,12 +474,13 @@ const Home = props => {
               accessibilityRole="button"
               accessibilityLabel={`Complete ${item.taskTitle}`}
             >
-              <Text style={styles.completeGlyph}>✓</Text>
+              {completing === item.id ? <DrawCheck /> : <Text style={styles.completeGlyph}>✓</Text>}
               <Text style={styles.completeText}>Complete</Text>
             </AnimatedPressable>
           )}
         </View>
       </Animated.View>
+      </SwipeTask>
     );
   };
 
@@ -598,6 +615,7 @@ const Home = props => {
         ListEmptyComponent={
           loading ? null : (
             <Animated.View entering={FadeInDown.springify()} style={styles.emptyState}>
+              <EmptyIllustration active={isFocused && !isVisible} />
               <Text style={styles.emptyTitle}>
                 {hasFilters ? 'No matching tasks' : selectedSection === 'Today' ? 'Your day is clear' : 'No tasks in this view'}
               </Text>
@@ -628,6 +646,7 @@ const Home = props => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       />
+      {celebrating && <Celebration />}
       <Animated.View entering={ZoomIn.delay(240).springify()} style={styles.fabWrap}>
         <AnimatedPressable
           onPress={createTask}

@@ -1,3 +1,5 @@
+import Animated, {FadeInDown, useReducedMotion} from 'react-native-reanimated';
+import {BreathingView, ProgressRing} from './TaskMotion';
 import ThemedModal from 'react-native-modal';
 import React, {useEffect, useRef, useState} from 'react';
 import {Modal, Pressable, ScrollView, StyleSheet, Text, View} from 'react-native';
@@ -58,21 +60,21 @@ export default function DailyTools({tasks, onTemplate, onReschedule}) {
         <ScrollView showsVerticalScrollIndicator={false}>
           {toolPopup === 'templates' ? <>
             <Text style={styles.subtitle}>Choose a starting point, then make it yours with a date and time.</Text>
-            {templateOptions.map(option => <AnimatedPressable key={option.title} style={styles.taskOption} accessibilityRole="button" onPress={() => openTaskAfterClose(() => onTemplate({taskTitle: option.title, priority: 'Medium', category: 'Personal', subtasks: option.steps.map((title, i) => ({id: `${Date.now()}-${i}`, title, done: false}))}))}>
+            {templateOptions.map((option, index) => <Animated.View key={option.title} entering={FadeInDown.delay(index * 65).duration(280)}><AnimatedPressable style={styles.taskOption} accessibilityRole="button" onPress={() => openTaskAfterClose(() => onTemplate({taskTitle: option.title, priority: 'Medium', category: 'Personal', subtasks: option.steps.map((title, i) => ({id: `${Date.now()}-${i}`, title, done: false}))}))}>
               <View style={styles.taskSymbol}><Text style={styles.symbolText}>{option.symbol}</Text></View>
               <View style={styles.optionCopy}><Text style={styles.optionTitle}>{option.title}</Text><Text style={styles.optionMeta}>{option.description}</Text><Text style={styles.templateCount}>{option.steps.length} checklist steps · Customisable</Text></View>
               <Text style={styles.arrow}>›</Text>
-            </AnimatedPressable>)}
+            </AnimatedPressable></Animated.View>)}
           </> : <>
             <Text style={styles.subtitle}>A moment to see your progress and make room for what’s next.</Text>
             <View style={styles.timerPanel}>
               <Text style={styles.timerCaption}>COMPLETED TODAY</Text>
-              <Text style={styles.reviewCount}>{completed.length}</Text>
+              <ProgressRing progress={completed.length / Math.max(1, completed.length + pending.length)} size={140}><CountUp value={completed.length} style={styles.reviewCount} /></ProgressRing>
               <Text style={styles.timerHint}>{completed.length ? 'Small wins add up. Keep going at your pace.' : 'A fresh opportunity for one small win.'}</Text>
             </View>
             <View style={styles.statsRow}>
-              <View style={styles.stat}><Text style={styles.statCount}>{pending.length}</Text><Text style={styles.optionMeta}>Unfinished overall</Text></View>
-              <View style={styles.stat}><Text style={[styles.statCount, styles.overdueCount]}>{overdue.length}</Text><Text style={styles.optionMeta}>Overdue</Text></View>
+              <View style={styles.stat}><CountUp value={pending.length} style={styles.statCount} /><Text style={styles.optionMeta}>Unfinished overall</Text></View>
+              <View style={styles.stat}><CountUp value={overdue.length} style={[styles.statCount, styles.overdueCount]} /><Text style={styles.optionMeta}>Overdue</Text></View>
             </View>
             {overdue.length > 0 && <AnimatedPressable style={styles.primary} accessibilityRole="button" onPress={() => {const task = [...overdue].sort((a, b) => toDate(a.dateTime) - toDate(b.dateTime))[0]; openTaskAfterClose(() => onReschedule(task));}}><Text style={styles.primaryText}>Reschedule oldest task  →</Text></AnimatedPressable>}
             <AnimatedPressable style={styles.secondary} onPress={closeTool} accessibilityRole="button"><Text style={styles.label}>Done for now</Text></AnimatedPressable>
@@ -97,7 +99,7 @@ export default function DailyTools({tasks, onTemplate, onReschedule}) {
             <View style={styles.taskBadge}><Text style={styles.taskBadgeText}>{focus.taskTitle}</Text></View>
             <View style={styles.timerPanel}>
               <Text style={styles.timerCaption}>{remaining === 0 ? 'WELL DONE' : deadline ? 'STAY WITH THIS MOMENT' : 'YOUR FOCUS TIME'}</Text>
-              <Text style={styles.timer}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</Text>
+              <BreathingView active={!!deadline && focusVisible}><ProgressRing progress={1 - remaining / 1500}><Text style={styles.timer}>{Math.floor(remaining / 60)}:{String(remaining % 60).padStart(2, '0')}</Text></ProgressRing></BreathingView>
               <View style={styles.track}><View style={[styles.progress, {width: `${(1 - remaining / 1500) * 100}%`}]} /></View>
               <Text style={styles.timerHint}>{remaining ? 'One task. One calm step forward.' : 'Session complete. Take a short break.'}</Text>
             </View>
@@ -163,3 +165,15 @@ const styles = StyleSheet.create({
   primaryText: {fontFamily: Fonts.Poppins_SemiBold, color: Colors.white, fontSize: 14},
   secondary: {padding: 16, alignItems: 'center'},
 });
+
+function CountUp({value, style}) {
+  const reduced = useReducedMotion();
+  const [shown, setShown] = useState(reduced ? value : 0);
+  useEffect(() => {
+    if (reduced) {setShown(value); return;}
+    const started = Date.now();
+    const timer = setInterval(() => {const progress = Math.min(1, (Date.now() - started) / 650); setShown(Math.round(value * progress)); if (progress === 1) clearInterval(timer);}, 35);
+    return () => clearInterval(timer);
+  }, [value, reduced]);
+  return <Text style={style}>{shown}</Text>;
+}

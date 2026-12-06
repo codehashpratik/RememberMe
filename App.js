@@ -5,6 +5,7 @@ import Animated, {
   useReducedMotion, useSharedValue, withTiming,
 } from 'react-native-reanimated';
 import {SafeAreaProvider} from 'react-native-safe-area-context';
+import {GestureHandlerRootView} from 'react-native-gesture-handler';
 import ToastHost from './src/components/ToastHost';
 import NavigationHandler from './src/navigation/NavigationHandler';
 import BrandWordmark from './src/components/BrandWordmark';
@@ -33,6 +34,7 @@ export default function App() {
   }));
 
   return (
+    <GestureHandlerRootView style={styles.root}>
     <SafeAreaProvider style={styles.root}>
       <NavigationHandler onReady={onReady} />
       {!reducedMotion && !(ready && finished) && (
@@ -46,6 +48,7 @@ export default function App() {
       )}
       <ToastHost />
     </SafeAreaProvider>
+    </GestureHandlerRootView>
   );
 }
 
